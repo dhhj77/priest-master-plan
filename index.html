@@ -460,18 +460,42 @@
         }
 
         const SCHEDULE_COLORS = {
-            orange: { name: '주황', dot: 'bg-orange-500', pill: 'bg-orange-100 dark:bg-orange-950/70 text-orange-700 dark:text-orange-300 border-orange-200/70 dark:border-orange-800/40', bar: 'border-l-orange-500' },
-            blue: { name: '파랑', dot: 'bg-sky-500', pill: 'bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border-sky-200/70 dark:border-sky-800/40', bar: 'border-l-sky-500' },
-            emerald: { name: '초록', dot: 'bg-emerald-500', pill: 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-800/40', bar: 'border-l-emerald-500' },
-            purple: { name: '보라', dot: 'bg-purple-500', pill: 'bg-purple-100 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 border-purple-200/70 dark:border-purple-800/40', bar: 'border-l-purple-500' }
+            church: { name: '총회&지파&교회', dot: 'bg-orange-500', pill: 'bg-orange-100 dark:bg-orange-950/70 text-orange-800 dark:text-orange-200 border-orange-200 dark:border-orange-800/50', bar: 'border-l-orange-500', chipActive: 'bg-orange-500 text-white border-orange-600' },
+            youth: { name: '청년회 및 임원단', dot: 'bg-sky-500', pill: 'bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-200 border-sky-200 dark:border-sky-800/50', bar: 'border-l-sky-500', chipActive: 'bg-sky-500 text-white border-sky-600' },
+            mission: { name: '사명과 관련', dot: 'bg-purple-500', pill: 'bg-purple-100 dark:bg-purple-950/70 text-purple-800 dark:text-purple-200 border-purple-200 dark:border-purple-800/50', bar: 'border-l-purple-500', chipActive: 'bg-purple-500 text-white border-purple-600' },
+            work: { name: '직장', dot: 'bg-emerald-500', pill: 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/50', bar: 'border-l-emerald-500', chipActive: 'bg-emerald-500 text-white border-emerald-600' },
+            personal: { name: '개인', dot: 'bg-rose-500', pill: 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800/50', bar: 'border-l-rose-500', chipActive: 'bg-rose-500 text-white border-rose-600' }
         };
+
+        const LEGACY_COLOR_MAP = {
+            orange: 'church',
+            blue: 'youth',
+            purple: 'mission',
+            emerald: 'work'
+        };
+
+        function getScheduleColorTheme(colorKey) {
+            const mapped = LEGACY_COLOR_MAP[colorKey] || colorKey;
+            return SCHEDULE_COLORS[mapped] || SCHEDULE_COLORS.church;
+        }
+
+        function formatScheduleTime(s) {
+            if (!s) return '';
+            const st = s.startTime || s.time || '';
+            const et = s.endTime || '';
+            if (st && et) return `${st}~${et}`;
+            if (st) return st;
+            if (et) return `~${et}`;
+            return '';
+        }
 
         let currentTab = 'daily';
         let selectedDateStr = getLocalDateStr();
         let currentYear = new Date().getFullYear();
         let currentMonth = new Date().getMonth(); // 0-indexed
-        let selectedScheduleColor = 'orange';
+        let selectedScheduleColor = 'church';
         let editingScheduleId = null;
+        let editingScheduleColor = 'church';
         let todoFilter = 'all'; // 'all' | 'date' | 'done'
         let todoLinkDate = false;
         let editingTodoId = null;
@@ -1241,10 +1265,52 @@
         function getSortedSchedules(dateStr) {
             const list = (appData.schedules && Array.isArray(appData.schedules[dateStr])) ? appData.schedules[dateStr] : [];
             return [...list].sort((a, b) => {
-                const ta = a.time || '99:99';
-                const tb = b.time || '99:99';
-                return ta.localeCompare(tb);
+                const ta = a.startTime || a.time || '99:99';
+                const tb = b.startTime || b.time || '99:99';
+                const cmp = ta.localeCompare(tb);
+                if (cmp !== 0) return cmp;
+                return (a.endTime || '99:99').localeCompare(b.endTime || '99:99');
             });
+        }
+
+        function getRecentSchedulesSummary(todayStr) {
+            const all = [];
+            if (appData.schedules && typeof appData.schedules === 'object') {
+                Object.keys(appData.schedules).forEach(dk => {
+                    const list = appData.schedules[dk];
+                    if (Array.isArray(list)) {
+                        list.forEach(s => {
+                            all.push({ ...s, date: dk });
+                        });
+                    }
+                });
+            }
+            const upcoming = all
+                .filter(s => s.date >= todayStr && !s.done)
+                .sort((a, b) => {
+                    if (a.date !== b.date) return a.date.localeCompare(b.date);
+                    return (a.startTime || a.time || '99:99').localeCompare(b.startTime || b.time || '99:99');
+                });
+            if (upcoming.length > 0) {
+                return { mode: 'upcoming', items: upcoming.slice(0, 3) };
+            }
+            const recentPast = all
+                .sort((a, b) => {
+                    if (a.date !== b.date) return b.date.localeCompare(a.date);
+                    return (b.startTime || b.time || '00:00').localeCompare(a.startTime || a.time || '00:00');
+                });
+            return { mode: 'recent', items: recentPast.slice(0, 3) };
+        }
+
+        function getDateBadgeText(dateStr, todayStr) {
+            if (dateStr === todayStr) return '오늘';
+            const d1 = new Date(todayStr + 'T00:00:00');
+            const d2 = new Date(dateStr + 'T00:00:00');
+            const diffDays = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+            if (diffDays === 1) return '내일';
+            if (diffDays > 1 && diffDays <= 7) return `D-${diffDays}`;
+            const wk = ['일', '월', '화', '수', '목', '금', '토'][d2.getDay()] || '';
+            return `${dateStr.slice(5).replace('-', '/')} (${wk})`;
         }
 
         function getDailyCalendarHTML() {
@@ -1275,10 +1341,13 @@
                 }
             });
 
-            // --- 캘린더 격자 HTML ---
+            // --- 캘린더 격자 HTML (행과 열 균일 정렬) ---
+            const totalGridSlots = Math.ceil((firstDayIndex + daysInMonth) / 7) * 7;
+            const trailingEmptySlots = totalGridSlots - (firstDayIndex + daysInMonth);
+
             let calendarGridHTML = '';
             for (let i = 0; i < firstDayIndex; i++) {
-                calendarGridHTML += `<div class="min-h-[54px] sm:min-h-[74px] bg-slate-50/40 dark:bg-slate-900/30 rounded-lg sm:rounded-xl opacity-30"></div>`;
+                calendarGridHTML += `<div class="h-full min-h-[76px] sm:min-h-[96px] min-w-0 bg-slate-50/50 dark:bg-slate-900/30 border border-slate-100/70 dark:border-slate-800/60 rounded-lg sm:rounded-xl"></div>`;
             }
 
             for (let d = 1; d <= daysInMonth; d++) {
@@ -1299,7 +1368,7 @@
                 else if (isSaturday) dayColorClass = "text-sky-600 dark:text-sky-400";
 
                 const cellBgClass = daySchedules.length > 0
-                    ? "bg-white dark:bg-slate-800/95 border-orange-200/70 dark:border-slate-600/80"
+                    ? "bg-white dark:bg-slate-800/95 border-slate-300/80 dark:border-slate-600/80"
                     : "bg-white dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700/60";
 
                 const selectClass = isSelected
@@ -1310,43 +1379,109 @@
                 const extraCount = daySchedules.length - visibleSchedules.length;
 
                 const pillsHTML = visibleSchedules.map(s => {
-                    const colorTheme = SCHEDULE_COLORS[s.color] || SCHEDULE_COLORS.orange;
+                    const colorTheme = getScheduleColorTheme(s.color);
+                    const startT = s.startTime || s.time || '';
                     return `
-                        <div class="w-full text-left text-[8px] sm:text-[9.5px] font-semibold leading-tight py-[1.5px] px-1 rounded border truncate ${colorTheme.pill} ${s.done ? 'opacity-50 line-through' : ''}">
-                            ${s.time ? `<span class="opacity-75 mr-0.5 hidden sm:inline">${escapeHTML(s.time)}</span>` : ''}${escapeHTML(s.title)}
+                        <div title="${escapeHTML((startT ? startT + ' ' : '') + s.title)}" class="w-full text-left text-[9px] sm:text-[10.5px] font-semibold leading-[1.2] py-[2px] px-1 rounded border break-all sm:break-words line-clamp-2 ${colorTheme.pill} ${s.done ? 'opacity-50 line-through' : ''}">
+                            ${startT ? `<span class="opacity-75 mr-0.5 hidden sm:inline font-bold">${escapeHTML(startT)}</span>` : ''}${escapeHTML(s.title)}
                         </div>
                     `;
                 }).join('');
 
                 calendarGridHTML += `
-                    <div onclick="selectDate('${dateKey}')" class="min-h-[54px] sm:min-h-[74px] border rounded-lg sm:rounded-xl flex flex-col justify-start p-0.5 sm:p-1 cursor-pointer transition select-none overflow-hidden ${cellBgClass} ${selectClass}">
-                        <div class="flex items-center justify-between leading-none px-0.5 pt-0.5 mb-0.5 sm:mb-1">
-                            <span class="text-[10px] sm:text-xs font-bold ${isToday ? 'px-1 py-[1px] rounded bg-orange-500 text-white' : dayColorClass}">${d}</span>
+                    <div onclick="selectDate('${dateKey}')" class="h-full min-h-[76px] sm:min-h-[96px] min-w-0 border rounded-lg sm:rounded-xl flex flex-col justify-start p-0.5 sm:p-1.5 cursor-pointer transition select-none overflow-hidden ${cellBgClass} ${selectClass}">
+                        <div class="flex items-center justify-between leading-none px-0.5 pt-0.5 mb-1 shrink-0">
+                            <span class="text-[10px] sm:text-xs font-bold ${isToday ? 'px-1.5 py-[1px] rounded bg-orange-500 text-white' : dayColorClass}">${d}</span>
                             <div class="flex items-center gap-0.5">
-                                ${dayPendingTodos > 0 ? `<span class="text-[8px] sm:text-[9px] font-bold text-emerald-600 dark:text-emerald-400" title="할 일 ${dayPendingTodos}개">✓${dayPendingTodos}</span>` : ''}
-                                ${extraCount > 0 ? `<span class="text-[8px] sm:text-[9px] font-bold text-slate-400">+${extraCount}</span>` : ''}
+                                ${dayPendingTodos > 0 ? `<span class="text-[8px] sm:text-[9.5px] font-bold text-emerald-600 dark:text-emerald-400" title="할 일 ${dayPendingTodos}개">✓${dayPendingTodos}</span>` : ''}
+                                ${extraCount > 0 ? `<span class="text-[8px] sm:text-[9.5px] font-bold px-1 rounded bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300">+${extraCount}</span>` : ''}
                             </div>
                         </div>
-                        <div class="flex flex-col gap-0.5 w-full">
+                        <div class="flex flex-col gap-0.5 w-full min-w-0">
                             ${pillsHTML}
                         </div>
                     </div>
                 `;
             }
 
+            for (let i = 0; i < trailingEmptySlots; i++) {
+                calendarGridHTML += `<div class="h-full min-h-[76px] sm:min-h-[96px] min-w-0 bg-slate-50/50 dark:bg-slate-900/30 border border-slate-100/70 dark:border-slate-800/60 rounded-lg sm:rounded-xl"></div>`;
+            }
+
+            // --- 5가지 색상 라벨 범례 ---
+            const legendHTML = Object.keys(SCHEDULE_COLORS).map(ck => {
+                const c = SCHEDULE_COLORS[ck];
+                return `
+                    <div class="flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                        <span class="w-2 h-2 rounded-full ${c.dot} shrink-0"></span>
+                        <span>${c.name}</span>
+                    </div>
+                `;
+            }).join('');
+
+            // --- 가장 가까운 / 최근 일정 요약 카드 ---
+            const recentInfo = getRecentSchedulesSummary(todayStr);
+            const recentSchedulesHTML = recentInfo.items.length > 0 ? recentInfo.items.map(item => {
+                const colorTheme = getScheduleColorTheme(item.color);
+                const timeRange = formatScheduleTime(item);
+                const dateBadge = getDateBadgeText(item.date, todayStr);
+                const isTodayBadge = item.date === todayStr;
+                return `
+                    <button type="button" onclick="jumpToDate('${item.date}')" class="w-full text-left flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200/80 dark:border-slate-700/80 border-l-4 ${colorTheme.bar} bg-slate-50/60 dark:bg-slate-900/40 hover:bg-orange-50/40 dark:hover:bg-slate-700/50 transition">
+                        <div class="min-w-0 flex-1 space-y-0.5">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isTodayBadge ? 'bg-orange-500 text-white' : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200'}">${dateBadge}</span>
+                                ${timeRange ? `<span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">${escapeHTML(timeRange)}</span>` : ''}
+                                <span class="text-[10px] font-semibold px-1.5 py-0.2 rounded border ${colorTheme.pill}">${colorTheme.name}</span>
+                            </div>
+                            <p class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate ${item.done ? 'line-through opacity-50' : ''}">${escapeHTML(item.title)}</p>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-400 shrink-0"></i>
+                    </button>
+                `;
+            }).join('') : `
+                <div class="text-center py-3 text-xs text-slate-400">
+                    등록된 일정이 없습니다.
+                </div>
+            `;
+
             // --- 선택된 날짜의 일정 목록 HTML ---
             const selectedSchedules = getSortedSchedules(selectedDateStr);
             const weekDayKor = ['일', '월', '화', '수', '목', '금', '토'][new Date(selectedDateStr + 'T00:00:00').getDay()] || '';
             const shortSelectedDate = selectedDateStr.slice(5).replace('-', '/');
 
+            const editColorChipsHTML = Object.keys(SCHEDULE_COLORS).map(ck => {
+                const c = SCHEDULE_COLORS[ck];
+                const isActive = editingScheduleColor === ck;
+                return `
+                    <button type="button" onclick="setEditScheduleColor('${ck}')" class="px-2 py-0.5 rounded-full border text-[10px] font-bold transition flex items-center gap-1 ${isActive ? c.chipActive : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">
+                        <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white' : c.dot}"></span>
+                        <span>${c.name}</span>
+                    </button>
+                `;
+            }).join('');
+
             const scheduleListHTML = selectedSchedules.length > 0 ? selectedSchedules.map(s => {
-                const colorTheme = SCHEDULE_COLORS[s.color] || SCHEDULE_COLORS.orange;
+                const colorTheme = getScheduleColorTheme(s.color);
+                const timeRange = formatScheduleTime(s);
                 if (editingScheduleId === s.id) {
+                    const stVal = s.startTime || s.time || '';
+                    const etVal = s.endTime || '';
                     return `
-                        <div class="p-2 rounded-xl border border-orange-300 dark:border-orange-700 bg-orange-50/40 dark:bg-slate-900/70 space-y-1.5">
-                            <div class="flex items-center gap-1.5">
-                                <input type="time" id="edit-schedule-time" value="${escapeHTML(s.time || '')}" class="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
-                                <input type="text" id="edit-schedule-title" value="${escapeHTML(s.title)}" onkeydown="if(event.key==='Enter') saveEditSchedule('${s.id}')" class="flex-1 min-w-0 px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-orange-500">
+                        <div class="p-2.5 rounded-xl border border-orange-300 dark:border-orange-700 bg-orange-50/40 dark:bg-slate-900/70 space-y-2">
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <label class="flex items-center gap-1 text-[10px] text-slate-500">
+                                    <span class="shrink-0 font-bold">시작</span>
+                                    <input type="time" id="edit-schedule-start" value="${escapeHTML(stVal)}" class="w-full px-1.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+                                </label>
+                                <label class="flex items-center gap-1 text-[10px] text-slate-500">
+                                    <span class="shrink-0 font-bold">종료</span>
+                                    <input type="time" id="edit-schedule-end" value="${escapeHTML(etVal)}" class="w-full px-1.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+                                </label>
+                            </div>
+                            <input type="text" id="edit-schedule-title" value="${escapeHTML(s.title)}" onkeydown="if(event.key==='Enter') saveEditSchedule('${s.id}')" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-orange-500">
+                            <div class="flex flex-wrap gap-1">
+                                ${editColorChipsHTML}
                             </div>
                             <div class="flex justify-end gap-1.5">
                                 <button type="button" onclick="cancelEditSchedule()" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-semibold">취소</button>
@@ -1357,13 +1492,16 @@
                 }
                 return `
                     <div class="group flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200/80 dark:border-slate-700/80 border-l-4 ${colorTheme.bar} bg-slate-50/60 dark:bg-slate-900/40 hover:bg-white dark:hover:bg-slate-800 transition">
-                        <div class="flex items-center gap-2 min-w-0 flex-1">
-                            <button type="button" onclick="toggleScheduleDone('${s.id}')" class="w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition ${s.done ? 'bg-orange-500 border-orange-500 text-white' : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-transparent hover:border-orange-400'}">
+                        <div class="flex items-start gap-2 min-w-0 flex-1">
+                            <button type="button" onclick="toggleScheduleDone('${s.id}')" class="w-4 h-4 mt-0.5 rounded-md border flex items-center justify-center shrink-0 transition ${s.done ? 'bg-orange-500 border-orange-500 text-white' : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-transparent hover:border-orange-400'}">
                                 <i class="fa-solid fa-check text-[9px]"></i>
                             </button>
-                            <div class="min-w-0 flex-1 flex items-center gap-1.5">
-                                ${s.time ? `<span class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-bold shrink-0">${escapeHTML(s.time)}</span>` : ''}
-                                <span class="text-xs sm:text-sm font-semibold truncate ${s.done ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100'}">${escapeHTML(s.title)}</span>
+                            <div class="min-w-0 flex-1 space-y-0.5">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    ${timeRange ? `<span class="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-bold shrink-0">${escapeHTML(timeRange)}</span>` : ''}
+                                    <span class="px-1.5 py-0.5 rounded border text-[9.5px] font-bold shrink-0 ${colorTheme.pill}">${colorTheme.name}</span>
+                                </div>
+                                <p class="text-xs sm:text-sm font-semibold break-words ${s.done ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100'}">${escapeHTML(s.title)}</p>
                             </div>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
@@ -1382,11 +1520,14 @@
                 </div>
             `;
 
-            const colorDotsHTML = Object.keys(SCHEDULE_COLORS).map(ck => {
+            const colorChipsHTML = Object.keys(SCHEDULE_COLORS).map(ck => {
                 const c = SCHEDULE_COLORS[ck];
                 const isActive = selectedScheduleColor === ck;
                 return `
-                    <button type="button" onclick="setScheduleColor('${ck}')" title="${c.name}" class="w-4 h-4 rounded-full ${c.dot} transition ${isActive ? 'ring-2 ring-offset-2 ring-slate-400 dark:ring-offset-slate-800 scale-110' : 'opacity-60 hover:opacity-100'}"></button>
+                    <button type="button" onclick="setScheduleColor('${ck}')" class="px-2 py-0.5 rounded-full border text-[10px] font-bold transition flex items-center gap-1 ${isActive ? c.chipActive : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300'}">
+                        <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white' : c.dot}"></span>
+                        <span>${c.name}</span>
+                    </button>
                 `;
             }).join('');
 
@@ -1397,7 +1538,6 @@
             } else if (todoFilter === 'done') {
                 filteredTodos = filteredTodos.filter(t => t.done);
             }
-            // 미완료 우선, 최신순
             filteredTodos.sort((a, b) => {
                 if (!!a.done !== !!b.done) return a.done ? 1 : -1;
                 return (b.createdAt || 0) - (a.createdAt || 0);
@@ -1421,7 +1561,7 @@
                             <button type="button" onclick="toggleTodoDone('${t.id}')" class="w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition ${t.done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-transparent hover:border-emerald-400'}">
                                 <i class="fa-solid fa-check text-[9px]"></i>
                             </button>
-                            <span onclick="toggleTodoDone('${t.id}')" class="text-xs sm:text-sm font-medium truncate cursor-pointer select-none ${t.done ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100'}">${escapeHTML(t.text)}</span>
+                            <span onclick="toggleTodoDone('${t.id}')" class="text-xs sm:text-sm font-medium break-words cursor-pointer select-none ${t.done ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100'}">${escapeHTML(t.text)}</span>
                             ${t.date ? `<button type="button" onclick="jumpToDate('${t.date}')" title="이 날짜로 이동" class="px-1.5 py-0.5 rounded bg-orange-100/80 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 text-[10px] font-bold shrink-0 hover:underline">${t.date.slice(5).replace('-', '/')}</button>` : ''}
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
@@ -1443,11 +1583,11 @@
             const isDateLinkActive = todoFilter === 'date' || todoLinkDate;
 
             return `
-                <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 pb-6">
+                <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 pb-6">
                     <!-- 왼쪽: 일정 캘린더 -->
-                    <div class="lg:col-span-7 bg-white dark:bg-slate-800 p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-2.5 self-start">
+                    <div class="lg:col-span-8 bg-white dark:bg-slate-800 p-2 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-2.5 self-start">
                         <!-- 캘린더 상단 헤더 -->
-                        <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-2.5">
+                        <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-2">
                             <div class="flex items-center space-x-1.5">
                                 <button type="button" onclick="changeMonth(-1)" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center hover:bg-slate-200 transition">
                                     <i class="fa-solid fa-chevron-left text-[11px]"></i>
@@ -1463,7 +1603,7 @@
 
                             <div class="flex items-center gap-1.5 text-[10px] sm:text-xs font-bold">
                                 <span class="px-2 py-0.5 rounded-lg bg-orange-100/80 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300">
-                                    일정 ${monthScheduleCount}건
+                                    이번 달 일정 ${monthScheduleCount}건
                                 </span>
                                 <span class="px-2 py-0.5 rounded-lg bg-emerald-100/80 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">
                                     할 일 ${pendingTodosCount}개
@@ -1471,8 +1611,13 @@
                             </div>
                         </div>
 
+                        <!-- 5대 색상 라벨 범례 -->
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
+                            ${legendHTML}
+                        </div>
+
                         <!-- 요일 헤더 (월화수목금토일) -->
-                        <div class="grid grid-cols-7 gap-1 text-center text-[10px] sm:text-xs font-bold">
+                        <div class="grid grid-cols-7 gap-1 sm:gap-1.5 text-center text-[10px] sm:text-xs font-bold">
                             <div class="text-slate-500 dark:text-slate-400 py-0.5">월</div>
                             <div class="text-slate-500 dark:text-slate-400 py-0.5">화</div>
                             <div class="text-slate-500 dark:text-slate-400 py-0.5">수</div>
@@ -1482,14 +1627,28 @@
                             <div class="text-rose-500 py-0.5 font-bold">일</div>
                         </div>
 
-                        <!-- 캘린더 격자 그리드 -->
-                        <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
+                        <!-- 캘린더 격자 그리드 (행/열 균일 정렬) -->
+                        <div class="grid grid-cols-7 auto-rows-fr gap-1 sm:gap-1.5">
                             ${calendarGridHTML}
                         </div>
                     </div>
 
-                    <!-- 오른쪽: 선택 날짜 일정 + 투두리스트 -->
-                    <div class="lg:col-span-5 space-y-3 sm:space-y-4">
+                    <!-- 오른쪽: 가장 최근 일정 + 선택 날짜 일정 + 투두리스트 -->
+                    <div class="lg:col-span-4 space-y-3 sm:space-y-3.5">
+                        <!-- 0. 가장 최근 / 다가오는 일정 카드 -->
+                        <div class="bg-white dark:bg-slate-800 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-2">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                    <i class="fa-solid fa-clock text-orange-500"></i>
+                                    <span>${recentInfo.mode === 'upcoming' ? '가장 가까운 일정' : '최근 일정'}</span>
+                                </h3>
+                                <span class="text-[10px] font-semibold text-slate-400">클릭 시 이동</span>
+                            </div>
+                            <div class="space-y-1.5">
+                                ${recentSchedulesHTML}
+                            </div>
+                        </div>
+
                         <!-- 1. 선택 날짜 일정 카드 -->
                         <div class="bg-white dark:bg-slate-800 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-2.5">
                             <div class="flex items-center justify-between">
@@ -1501,20 +1660,26 @@
                                 <span class="text-[11px] font-bold text-slate-400">${selectedSchedules.length}건</span>
                             </div>
 
-                            <!-- 빠른 일정 추가 바 -->
-                            <div class="bg-slate-50 dark:bg-slate-900/50 p-2 rounded-xl border border-slate-200/80 dark:border-slate-700/70 space-y-2">
+                            <!-- 빠른 일정 추가 바 (시작시간, 종료시간, 제목, 5대 라벨) -->
+                            <div class="bg-slate-50 dark:bg-slate-900/50 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 space-y-2">
+                                <div class="grid grid-cols-2 gap-1.5">
+                                    <label class="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+                                        <span class="font-bold shrink-0">시작</span>
+                                        <input type="time" id="schedule-start-input" class="w-full px-1.5 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-orange-500" title="시작시간">
+                                    </label>
+                                    <label class="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+                                        <span class="font-bold shrink-0">종료</span>
+                                        <input type="time" id="schedule-end-input" class="w-full px-1.5 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-orange-500" title="종료시간">
+                                    </label>
+                                </div>
                                 <div class="flex items-center gap-1.5">
-                                    <input type="time" id="schedule-time-input" class="w-[92px] sm:w-[100px] px-1.5 py-1.5 text-[11px] sm:text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shrink-0 focus:outline-none focus:ring-1 focus:ring-orange-500" title="시간 (선택)">
                                     <input type="text" id="schedule-title-input" placeholder="새 일정 입력..." onkeydown="if(event.key==='Enter') addSchedule()" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-orange-500">
                                     <button type="button" onclick="addSchedule()" class="px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-xs font-bold shrink-0 transition active:scale-95">
                                         추가
                                     </button>
                                 </div>
-                                <div class="flex items-center justify-between px-0.5">
-                                    <span class="text-[10px] text-slate-400 font-medium">색상 라벨</span>
-                                    <div class="flex items-center gap-2">
-                                        ${colorDotsHTML}
-                                    </div>
+                                <div class="flex flex-wrap gap-1 pt-0.5">
+                                    ${colorChipsHTML}
                                 </div>
                             </div>
 
@@ -1551,7 +1716,7 @@
                             </div>
 
                             <!-- 할 일 목록 -->
-                            <div class="space-y-1.5 max-h-[260px] overflow-y-auto custom-scrollbar">
+                            <div class="space-y-1.5 max-h-[240px] overflow-y-auto custom-scrollbar">
                                 ${todoListHTML}
                             </div>
 
@@ -1596,13 +1761,37 @@
         }
 
         function setScheduleColor(colorKey) {
+            const draftTitle = document.getElementById('schedule-title-input')?.value || '';
+            const draftStart = document.getElementById('schedule-start-input')?.value || '';
+            const draftEnd = document.getElementById('schedule-end-input')?.value || '';
             selectedScheduleColor = colorKey;
             renderContent();
+            const titleEl = document.getElementById('schedule-title-input');
+            const startEl = document.getElementById('schedule-start-input');
+            const endEl = document.getElementById('schedule-end-input');
+            if (titleEl) titleEl.value = draftTitle;
+            if (startEl) startEl.value = draftStart;
+            if (endEl) endEl.value = draftEnd;
+        }
+
+        function setEditScheduleColor(colorKey) {
+            const draftTitle = document.getElementById('edit-schedule-title')?.value || '';
+            const draftStart = document.getElementById('edit-schedule-start')?.value || '';
+            const draftEnd = document.getElementById('edit-schedule-end')?.value || '';
+            editingScheduleColor = colorKey;
+            renderContent();
+            const titleEl = document.getElementById('edit-schedule-title');
+            const startEl = document.getElementById('edit-schedule-start');
+            const endEl = document.getElementById('edit-schedule-end');
+            if (titleEl) titleEl.value = draftTitle;
+            if (startEl) startEl.value = draftStart;
+            if (endEl) endEl.value = draftEnd;
         }
 
         function addSchedule() {
             const titleInput = document.getElementById('schedule-title-input');
-            const timeInput = document.getElementById('schedule-time-input');
+            const startInput = document.getElementById('schedule-start-input');
+            const endInput = document.getElementById('schedule-end-input');
             if (!titleInput) return;
             const title = titleInput.value.trim();
             if (!title) {
@@ -1610,7 +1799,13 @@
                 titleInput.focus();
                 return;
             }
-            const time = timeInput ? timeInput.value.trim() : '';
+            const startTime = startInput ? startInput.value.trim() : '';
+            const endTime = endInput ? endInput.value.trim() : '';
+            if (startTime && endTime && endTime < startTime) {
+                showToast('종료시간은 시작시간 이후로 설정해주세요.');
+                if (endInput) endInput.focus();
+                return;
+            }
             if (!appData.schedules) appData.schedules = {};
             if (!Array.isArray(appData.schedules[selectedDateStr])) {
                 appData.schedules[selectedDateStr] = [];
@@ -1618,8 +1813,9 @@
             appData.schedules[selectedDateStr].push({
                 id: 'sch_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
                 title,
-                time,
-                color: selectedScheduleColor || 'orange',
+                startTime,
+                endTime,
+                color: selectedScheduleColor || 'church',
                 done: false
             });
             saveData();
@@ -1638,7 +1834,10 @@
         }
 
         function startEditSchedule(id) {
+            const list = appData.schedules?.[selectedDateStr];
+            const item = Array.isArray(list) ? list.find(s => s.id === id) : null;
             editingScheduleId = id;
+            editingScheduleColor = item ? (LEGACY_COLOR_MAP[item.color] || (SCHEDULE_COLORS[item.color] ? item.color : 'church')) : 'church';
             renderContent();
             setTimeout(() => {
                 const el = document.getElementById('edit-schedule-title');
@@ -1653,10 +1852,18 @@
 
         function saveEditSchedule(id) {
             const titleEl = document.getElementById('edit-schedule-title');
-            const timeEl = document.getElementById('edit-schedule-time');
+            const startEl = document.getElementById('edit-schedule-start');
+            const endEl = document.getElementById('edit-schedule-end');
             const newTitle = titleEl ? titleEl.value.trim() : '';
             if (!newTitle) {
                 showToast('일정 내용을 입력해주세요.');
+                return;
+            }
+            const startTime = startEl ? startEl.value.trim() : '';
+            const endTime = endEl ? endEl.value.trim() : '';
+            if (startTime && endTime && endTime < startTime) {
+                showToast('종료시간은 시작시간 이후로 설정해주세요.');
+                if (endEl) endEl.focus();
                 return;
             }
             const list = appData.schedules?.[selectedDateStr];
@@ -1664,7 +1871,10 @@
             const item = list.find(s => s.id === id);
             if (item) {
                 item.title = newTitle;
-                item.time = timeEl ? timeEl.value.trim() : '';
+                item.startTime = startTime;
+                item.endTime = endTime;
+                delete item.time;
+                item.color = editingScheduleColor || 'church';
                 saveData();
                 showToast('일정이 수정되었습니다.');
             }
