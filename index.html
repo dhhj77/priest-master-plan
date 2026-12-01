@@ -494,8 +494,10 @@
         let currentYear = new Date().getFullYear();
         let currentMonth = new Date().getMonth(); // 0-indexed
         let selectedScheduleColor = 'church';
+        let selectedScheduleMethod = ''; // '' | '대면' | '줌'
         let editingScheduleId = null;
         let editingScheduleColor = 'church';
+        let editingScheduleMethod = '';
         let todoFilter = 'all'; // 'all' | 'date' | 'done'
         let todoLinkDate = false;
         let editingTodoId = null;
@@ -1313,6 +1315,45 @@
             return `${dateStr.slice(5).replace('-', '/')} (${wk})`;
         }
 
+        function renderMethodBadgeHTML(method) {
+            if (method === '대면') {
+                return `<span class="px-1.5 py-0.5 rounded bg-teal-100 dark:bg-teal-950/70 text-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-800/50 text-[9.5px] font-bold shrink-0 inline-flex items-center gap-0.5"><i class="fa-solid fa-handshake text-[8.5px]"></i>대면</span>`;
+            }
+            if (method === '줌') {
+                return `<span class="px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-200 border border-blue-200 dark:border-blue-800/50 text-[9.5px] font-bold shrink-0 inline-flex items-center gap-0.5"><i class="fa-solid fa-video text-[8.5px]"></i>줌</span>`;
+            }
+            return '';
+        }
+
+        function renderMethodSelectorHTML(activeMethod, fnName) {
+            const options = [
+                { val: '대면', icon: 'fa-handshake', activeCls: 'bg-teal-600 text-white border-teal-700' },
+                { val: '줌', icon: 'fa-video', activeCls: 'bg-blue-600 text-white border-blue-700' }
+            ];
+            return options.map(opt => {
+                const isActive = activeMethod === opt.val;
+                return `
+                    <button type="button" onclick="${fnName}('${opt.val}')" class="px-2 py-1 rounded-lg border text-[10.5px] font-bold transition flex items-center gap-1 shrink-0 ${isActive ? opt.activeCls : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300'}">
+                        <i class="fa-solid ${opt.icon} text-[9.5px]"></i>
+                        <span>${opt.val}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderColorChipsHTML(activeColor, fnName) {
+            return Object.keys(SCHEDULE_COLORS).map(ck => {
+                const c = SCHEDULE_COLORS[ck];
+                const isActive = activeColor === ck;
+                return `
+                    <button type="button" onclick="${fnName}('${ck}')" class="px-2 py-0.5 rounded-full border text-[10px] font-bold transition flex items-center gap-1 ${isActive ? c.chipActive : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300'}">
+                        <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white' : c.dot}"></span>
+                        <span>${c.name}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
         function getDailyCalendarHTML() {
             const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
             const firstDayIndex = (new Date(currentYear, currentMonth, 1).getDay() + 6) % 7; // 월요일 시작 (0=월요일)
@@ -1381,9 +1422,10 @@
                 const pillsHTML = visibleSchedules.map(s => {
                     const colorTheme = getScheduleColorTheme(s.color);
                     const startT = s.startTime || s.time || '';
+                    const tipParts = [startT, s.method ? `[${s.method}]` : '', s.title, s.location ? `(${s.location})` : '', s.supplies ? `준비물: ${s.supplies}` : ''].filter(Boolean);
                     return `
-                        <div title="${escapeHTML((startT ? startT + ' ' : '') + s.title)}" class="w-full text-left text-[9px] sm:text-[10.5px] font-semibold leading-[1.2] py-[2px] px-1 rounded border break-all sm:break-words line-clamp-2 ${colorTheme.pill} ${s.done ? 'opacity-50 line-through' : ''}">
-                            ${startT ? `<span class="opacity-75 mr-0.5 hidden sm:inline font-bold">${escapeHTML(startT)}</span>` : ''}${escapeHTML(s.title)}
+                        <div title="${escapeHTML(tipParts.join(' '))}" class="w-full text-left text-[9px] sm:text-[10.5px] font-semibold leading-[1.2] py-[2px] px-1 rounded border break-all sm:break-words line-clamp-2 ${colorTheme.pill} ${s.done ? 'opacity-50 line-through' : ''}">
+                            ${startT ? `<span class="opacity-75 mr-0.5 hidden sm:inline font-bold">${escapeHTML(startT)}</span>` : ''}${s.method ? `<span class="opacity-80 mr-0.5 font-bold">[${escapeHTML(s.method)}]</span>` : ''}${escapeHTML(s.title)}
                         </div>
                     `;
                 }).join('');
@@ -1419,7 +1461,7 @@
                 `;
             }).join('');
 
-            // --- 가장 가까운 / 최근 일정 요약 카드 ---
+            // --- 가장 가까운 / 최근 일정 요약 카드 (준비물 강조) ---
             const recentInfo = getRecentSchedulesSummary(todayStr);
             const recentSchedulesHTML = recentInfo.items.length > 0 ? recentInfo.items.map(item => {
                 const colorTheme = getScheduleColorTheme(item.color);
@@ -1427,14 +1469,27 @@
                 const dateBadge = getDateBadgeText(item.date, todayStr);
                 const isTodayBadge = item.date === todayStr;
                 return `
-                    <button type="button" onclick="jumpToDate('${item.date}')" class="w-full text-left flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200/80 dark:border-slate-700/80 border-l-4 ${colorTheme.bar} bg-slate-50/60 dark:bg-slate-900/40 hover:bg-orange-50/40 dark:hover:bg-slate-700/50 transition">
-                        <div class="min-w-0 flex-1 space-y-0.5">
+                    <button type="button" onclick="jumpToDate('${item.date}')" class="w-full text-left flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 border-l-4 ${colorTheme.bar} bg-slate-50/60 dark:bg-slate-900/40 hover:bg-orange-50/40 dark:hover:bg-slate-700/50 transition">
+                        <div class="min-w-0 flex-1 space-y-1">
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isTodayBadge ? 'bg-orange-500 text-white' : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200'}">${dateBadge}</span>
                                 ${timeRange ? `<span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">${escapeHTML(timeRange)}</span>` : ''}
+                                ${renderMethodBadgeHTML(item.method)}
                                 <span class="text-[10px] font-semibold px-1.5 py-0.2 rounded border ${colorTheme.pill}">${colorTheme.name}</span>
                             </div>
                             <p class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate ${item.done ? 'line-through opacity-50' : ''}">${escapeHTML(item.title)}</p>
+                            ${item.location ? `
+                                <p class="text-[10.5px] text-slate-500 dark:text-slate-400 flex items-center gap-1 truncate">
+                                    <i class="fa-solid fa-location-dot text-rose-500 text-[9.5px] shrink-0"></i>
+                                    <span class="truncate">${escapeHTML(item.location)}</span>
+                                </p>
+                            ` : ''}
+                            ${item.supplies ? `
+                                <div class="mt-0.5 px-2 py-1 rounded-lg bg-amber-100/95 dark:bg-amber-950/75 border border-amber-300 dark:border-amber-700/80 text-amber-900 dark:text-amber-200 text-[11px] font-extrabold flex items-center gap-1.5 shadow-xs">
+                                    <i class="fa-solid fa-bag-shopping text-amber-600 dark:text-amber-400 text-[10.5px] shrink-0"></i>
+                                    <span class="break-words">준비물: ${escapeHTML(item.supplies)}</span>
+                                </div>
+                            ` : ''}
                         </div>
                         <i class="fa-solid fa-chevron-right text-[10px] text-slate-400 shrink-0"></i>
                     </button>
@@ -1450,16 +1505,8 @@
             const weekDayKor = ['일', '월', '화', '수', '목', '금', '토'][new Date(selectedDateStr + 'T00:00:00').getDay()] || '';
             const shortSelectedDate = selectedDateStr.slice(5).replace('-', '/');
 
-            const editColorChipsHTML = Object.keys(SCHEDULE_COLORS).map(ck => {
-                const c = SCHEDULE_COLORS[ck];
-                const isActive = editingScheduleColor === ck;
-                return `
-                    <button type="button" onclick="setEditScheduleColor('${ck}')" class="px-2 py-0.5 rounded-full border text-[10px] font-bold transition flex items-center gap-1 ${isActive ? c.chipActive : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">
-                        <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white' : c.dot}"></span>
-                        <span>${c.name}</span>
-                    </button>
-                `;
-            }).join('');
+            const editColorChipsHTML = renderColorChipsHTML(editingScheduleColor, 'setEditScheduleColor');
+            const editMethodChipsHTML = renderMethodSelectorHTML(editingScheduleMethod, 'setEditScheduleMethod');
 
             const scheduleListHTML = selectedSchedules.length > 0 ? selectedSchedules.map(s => {
                 const colorTheme = getScheduleColorTheme(s.color);
@@ -1472,14 +1519,21 @@
                             <div class="grid grid-cols-2 gap-1.5">
                                 <label class="flex items-center gap-1 text-[10px] text-slate-500">
                                     <span class="shrink-0 font-bold">시작</span>
-                                    <input type="time" id="edit-schedule-start" value="${escapeHTML(stVal)}" class="w-full px-1.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+                                    <input type="time" id="sch-edit-start" value="${escapeHTML(stVal)}" class="w-full px-1.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
                                 </label>
                                 <label class="flex items-center gap-1 text-[10px] text-slate-500">
                                     <span class="shrink-0 font-bold">종료</span>
-                                    <input type="time" id="edit-schedule-end" value="${escapeHTML(etVal)}" class="w-full px-1.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+                                    <input type="time" id="sch-edit-end" value="${escapeHTML(etVal)}" class="w-full px-1.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
                                 </label>
                             </div>
-                            <input type="text" id="edit-schedule-title" value="${escapeHTML(s.title)}" onkeydown="if(event.key==='Enter') saveEditSchedule('${s.id}')" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-orange-500">
+                            <input type="text" id="sch-edit-title" value="${escapeHTML(s.title)}" onkeydown="if(event.key==='Enter') saveEditSchedule('${s.id}')" placeholder="일정 내용..." class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-orange-500">
+                            <div class="flex items-center gap-1.5">
+                                <div class="flex items-center gap-1 shrink-0">
+                                    ${editMethodChipsHTML}
+                                </div>
+                                <input type="text" id="sch-edit-location" value="${escapeHTML(s.location || '')}" placeholder="장소 (선택)" class="flex-1 min-w-0 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-orange-500">
+                            </div>
+                            <input type="text" id="sch-edit-supplies" value="${escapeHTML(s.supplies || '')}" placeholder="준비물 (선택)" class="w-full px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-500">
                             <div class="flex flex-wrap gap-1">
                                 ${editColorChipsHTML}
                             </div>
@@ -1491,17 +1545,24 @@
                     `;
                 }
                 return `
-                    <div class="group flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200/80 dark:border-slate-700/80 border-l-4 ${colorTheme.bar} bg-slate-50/60 dark:bg-slate-900/40 hover:bg-white dark:hover:bg-slate-800 transition">
+                    <div class="group flex items-start justify-between gap-2 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 border-l-4 ${colorTheme.bar} bg-slate-50/60 dark:bg-slate-900/40 hover:bg-white dark:hover:bg-slate-800 transition">
                         <div class="flex items-start gap-2 min-w-0 flex-1">
                             <button type="button" onclick="toggleScheduleDone('${s.id}')" class="w-4 h-4 mt-0.5 rounded-md border flex items-center justify-center shrink-0 transition ${s.done ? 'bg-orange-500 border-orange-500 text-white' : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-transparent hover:border-orange-400'}">
                                 <i class="fa-solid fa-check text-[9px]"></i>
                             </button>
-                            <div class="min-w-0 flex-1 space-y-0.5">
+                            <div class="min-w-0 flex-1 space-y-1">
                                 <div class="flex items-center gap-1.5 flex-wrap">
                                     ${timeRange ? `<span class="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-bold shrink-0">${escapeHTML(timeRange)}</span>` : ''}
+                                    ${renderMethodBadgeHTML(s.method)}
                                     <span class="px-1.5 py-0.5 rounded border text-[9.5px] font-bold shrink-0 ${colorTheme.pill}">${colorTheme.name}</span>
                                 </div>
                                 <p class="text-xs sm:text-sm font-semibold break-words ${s.done ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100'}">${escapeHTML(s.title)}</p>
+                                ${(s.location || s.supplies) ? `
+                                    <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px]">
+                                        ${s.location ? `<span class="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1"><i class="fa-solid fa-location-dot text-rose-500 text-[9.5px]"></i>${escapeHTML(s.location)}</span>` : ''}
+                                        ${s.supplies ? `<span class="px-1.5 py-0.5 rounded bg-amber-100/80 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold inline-flex items-center gap-1"><i class="fa-solid fa-bag-shopping text-amber-600 dark:text-amber-400 text-[9.5px]"></i>준비물: ${escapeHTML(s.supplies)}</span>` : ''}
+                                    </div>
+                                ` : ''}
                             </div>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
@@ -1520,16 +1581,8 @@
                 </div>
             `;
 
-            const colorChipsHTML = Object.keys(SCHEDULE_COLORS).map(ck => {
-                const c = SCHEDULE_COLORS[ck];
-                const isActive = selectedScheduleColor === ck;
-                return `
-                    <button type="button" onclick="setScheduleColor('${ck}')" class="px-2 py-0.5 rounded-full border text-[10px] font-bold transition flex items-center gap-1 ${isActive ? c.chipActive : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300'}">
-                        <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white' : c.dot}"></span>
-                        <span>${c.name}</span>
-                    </button>
-                `;
-            }).join('');
+            const colorChipsHTML = renderColorChipsHTML(selectedScheduleColor, 'setScheduleColor');
+            const methodChipsHTML = renderMethodSelectorHTML(selectedScheduleMethod, 'setScheduleMethod');
 
             // --- 투두리스트 필터링 및 정렬 ---
             let filteredTodos = [...appData.todos];
@@ -1660,24 +1713,31 @@
                                 <span class="text-[11px] font-bold text-slate-400">${selectedSchedules.length}건</span>
                             </div>
 
-                            <!-- 빠른 일정 추가 바 (시작시간, 종료시간, 제목, 5대 라벨) -->
+                            <!-- 빠른 일정 추가 바 (시작/종료시간, 제목, 방법(대면/줌), 장소, 준비물, 5대 라벨) -->
                             <div class="bg-slate-50 dark:bg-slate-900/50 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 space-y-2">
                                 <div class="grid grid-cols-2 gap-1.5">
                                     <label class="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
                                         <span class="font-bold shrink-0">시작</span>
-                                        <input type="time" id="schedule-start-input" class="w-full px-1.5 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-orange-500" title="시작시간">
+                                        <input type="time" id="sch-add-start" class="w-full px-1.5 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-orange-500" title="시작시간">
                                     </label>
                                     <label class="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
                                         <span class="font-bold shrink-0">종료</span>
-                                        <input type="time" id="schedule-end-input" class="w-full px-1.5 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-orange-500" title="종료시간">
+                                        <input type="time" id="sch-add-end" class="w-full px-1.5 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-orange-500" title="종료시간">
                                     </label>
                                 </div>
                                 <div class="flex items-center gap-1.5">
-                                    <input type="text" id="schedule-title-input" placeholder="새 일정 입력..." onkeydown="if(event.key==='Enter') addSchedule()" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-orange-500">
+                                    <input type="text" id="sch-add-title" placeholder="새 일정 입력..." onkeydown="if(event.key==='Enter') addSchedule()" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-orange-500">
                                     <button type="button" onclick="addSchedule()" class="px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-xs font-bold shrink-0 transition active:scale-95">
                                         추가
                                     </button>
                                 </div>
+                                <div class="flex items-center gap-1.5">
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        ${methodChipsHTML}
+                                    </div>
+                                    <input type="text" id="sch-add-location" placeholder="장소 (예: 성전, 카페)" onkeydown="if(event.key==='Enter') addSchedule()" class="flex-1 min-w-0 px-2.5 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-orange-500">
+                                </div>
+                                <input type="text" id="sch-add-supplies" placeholder="준비물 (예: 성경책, 노트북, 필기구)" onkeydown="if(event.key==='Enter') addSchedule()" class="w-full px-2.5 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-500">
                                 <div class="flex flex-wrap gap-1 pt-0.5">
                                     ${colorChipsHTML}
                                 </div>
@@ -1760,38 +1820,56 @@
             renderContent();
         }
 
-        function setScheduleColor(colorKey) {
-            const draftTitle = document.getElementById('schedule-title-input')?.value || '';
-            const draftStart = document.getElementById('schedule-start-input')?.value || '';
-            const draftEnd = document.getElementById('schedule-end-input')?.value || '';
-            selectedScheduleColor = colorKey;
+        function getScheduleDraft(prefix) {
+            return {
+                title: document.getElementById(`${prefix}-title`)?.value || '',
+                start: document.getElementById(`${prefix}-start`)?.value || '',
+                end: document.getElementById(`${prefix}-end`)?.value || '',
+                location: document.getElementById(`${prefix}-location`)?.value || '',
+                supplies: document.getElementById(`${prefix}-supplies`)?.value || ''
+            };
+        }
+
+        function restoreScheduleDraft(prefix, draft) {
+            ['title', 'start', 'end', 'location', 'supplies'].forEach(k => {
+                const el = document.getElementById(`${prefix}-${k}`);
+                if (el) el.value = draft[k] || '';
+            });
+        }
+
+        function updateScheduleDraftOption(prefix, updater) {
+            const draft = getScheduleDraft(prefix);
+            updater();
             renderContent();
-            const titleEl = document.getElementById('schedule-title-input');
-            const startEl = document.getElementById('schedule-start-input');
-            const endEl = document.getElementById('schedule-end-input');
-            if (titleEl) titleEl.value = draftTitle;
-            if (startEl) startEl.value = draftStart;
-            if (endEl) endEl.value = draftEnd;
+            restoreScheduleDraft(prefix, draft);
+        }
+
+        function setScheduleColor(colorKey) {
+            updateScheduleDraftOption('sch-add', () => { selectedScheduleColor = colorKey; });
+        }
+
+        function setScheduleMethod(method) {
+            updateScheduleDraftOption('sch-add', () => {
+                selectedScheduleMethod = (selectedScheduleMethod === method) ? '' : method;
+            });
         }
 
         function setEditScheduleColor(colorKey) {
-            const draftTitle = document.getElementById('edit-schedule-title')?.value || '';
-            const draftStart = document.getElementById('edit-schedule-start')?.value || '';
-            const draftEnd = document.getElementById('edit-schedule-end')?.value || '';
-            editingScheduleColor = colorKey;
-            renderContent();
-            const titleEl = document.getElementById('edit-schedule-title');
-            const startEl = document.getElementById('edit-schedule-start');
-            const endEl = document.getElementById('edit-schedule-end');
-            if (titleEl) titleEl.value = draftTitle;
-            if (startEl) startEl.value = draftStart;
-            if (endEl) endEl.value = draftEnd;
+            updateScheduleDraftOption('sch-edit', () => { editingScheduleColor = colorKey; });
+        }
+
+        function setEditScheduleMethod(method) {
+            updateScheduleDraftOption('sch-edit', () => {
+                editingScheduleMethod = (editingScheduleMethod === method) ? '' : method;
+            });
         }
 
         function addSchedule() {
-            const titleInput = document.getElementById('schedule-title-input');
-            const startInput = document.getElementById('schedule-start-input');
-            const endInput = document.getElementById('schedule-end-input');
+            const titleInput = document.getElementById('sch-add-title');
+            const startInput = document.getElementById('sch-add-start');
+            const endInput = document.getElementById('sch-add-end');
+            const locationInput = document.getElementById('sch-add-location');
+            const suppliesInput = document.getElementById('sch-add-supplies');
             if (!titleInput) return;
             const title = titleInput.value.trim();
             if (!title) {
@@ -1806,6 +1884,8 @@
                 if (endInput) endInput.focus();
                 return;
             }
+            const location = locationInput ? locationInput.value.trim() : '';
+            const supplies = suppliesInput ? suppliesInput.value.trim() : '';
             if (!appData.schedules) appData.schedules = {};
             if (!Array.isArray(appData.schedules[selectedDateStr])) {
                 appData.schedules[selectedDateStr] = [];
@@ -1815,9 +1895,13 @@
                 title,
                 startTime,
                 endTime,
+                location,
+                method: selectedScheduleMethod || '',
+                supplies,
                 color: selectedScheduleColor || 'church',
                 done: false
             });
+            selectedScheduleMethod = '';
             saveData();
             renderContent();
             showToast('일정이 추가되었습니다.');
@@ -1838,9 +1922,10 @@
             const item = Array.isArray(list) ? list.find(s => s.id === id) : null;
             editingScheduleId = id;
             editingScheduleColor = item ? (LEGACY_COLOR_MAP[item.color] || (SCHEDULE_COLORS[item.color] ? item.color : 'church')) : 'church';
+            editingScheduleMethod = item ? (item.method || '') : '';
             renderContent();
             setTimeout(() => {
-                const el = document.getElementById('edit-schedule-title');
+                const el = document.getElementById('sch-edit-title');
                 if (el) el.focus();
             }, 30);
         }
@@ -1851,9 +1936,11 @@
         }
 
         function saveEditSchedule(id) {
-            const titleEl = document.getElementById('edit-schedule-title');
-            const startEl = document.getElementById('edit-schedule-start');
-            const endEl = document.getElementById('edit-schedule-end');
+            const titleEl = document.getElementById('sch-edit-title');
+            const startEl = document.getElementById('sch-edit-start');
+            const endEl = document.getElementById('sch-edit-end');
+            const locationEl = document.getElementById('sch-edit-location');
+            const suppliesEl = document.getElementById('sch-edit-supplies');
             const newTitle = titleEl ? titleEl.value.trim() : '';
             if (!newTitle) {
                 showToast('일정 내용을 입력해주세요.');
@@ -1873,6 +1960,9 @@
                 item.title = newTitle;
                 item.startTime = startTime;
                 item.endTime = endTime;
+                item.location = locationEl ? locationEl.value.trim() : '';
+                item.method = editingScheduleMethod || '';
+                item.supplies = suppliesEl ? suppliesEl.value.trim() : '';
                 delete item.time;
                 item.color = editingScheduleColor || 'church';
                 saveData();
