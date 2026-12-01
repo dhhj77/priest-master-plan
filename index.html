@@ -108,7 +108,7 @@
                 <nav class="p-4 space-y-1.5">
                     <button onclick="switchTab('daily')" id="nav-daily" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-orange-50 dark:hover:bg-slate-700/50 hover:text-orange-600 dark:hover:text-orange-400">
                         <i class="fa-solid fa-calendar-check w-5 text-center"></i>
-                        <span>일일 습관 캘린더</span>
+                        <span>일정 & 투두 캘린더</span>
                     </button>
                     <button onclick="switchTab('revelation')" id="nav-revelation" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-orange-50 dark:hover:bg-slate-700/50 hover:text-orange-600 dark:hover:text-orange-400">
                         <i class="fa-solid fa-book-bible w-5 text-center"></i>
@@ -194,7 +194,7 @@
             <nav class="md:hidden bg-white/95 dark:bg-slate-800/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-700/80 flex justify-around items-center px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] z-30 shrink-0">
                 <button onclick="switchTab('daily')" id="mob-nav-daily" class="flex flex-col items-center py-1 px-3 text-xs text-slate-500 dark:text-slate-400">
                     <i class="fa-solid fa-calendar-check text-base mb-0.5"></i>
-                    <span>캘린더</span>
+                    <span>일정·투두</span>
                 </button>
                 <button onclick="switchTab('revelation')" id="mob-nav-revelation" class="flex flex-col items-center py-1 px-3 text-xs text-slate-500 dark:text-slate-400">
                     <i class="fa-solid fa-book-bible text-base mb-0.5"></i>
@@ -446,10 +446,35 @@
             { id: 'gospel', name: '복음방', desc: '본격적인 계시록 및 말씀 복음방 세션 진행' }
         ];
 
+        function getLocalDateStr(date = new Date()) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function escapeHTML(str) {
+            return String(str || '').replace(/[&<>"']/g, s => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[s]));
+        }
+
+        const SCHEDULE_COLORS = {
+            orange: { name: '주황', dot: 'bg-orange-500', pill: 'bg-orange-100 dark:bg-orange-950/70 text-orange-700 dark:text-orange-300 border-orange-200/70 dark:border-orange-800/40', bar: 'border-l-orange-500' },
+            blue: { name: '파랑', dot: 'bg-sky-500', pill: 'bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border-sky-200/70 dark:border-sky-800/40', bar: 'border-l-sky-500' },
+            emerald: { name: '초록', dot: 'bg-emerald-500', pill: 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-800/40', bar: 'border-l-emerald-500' },
+            purple: { name: '보라', dot: 'bg-purple-500', pill: 'bg-purple-100 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 border-purple-200/70 dark:border-purple-800/40', bar: 'border-l-purple-500' }
+        };
+
         let currentTab = 'daily';
-        let selectedDateStr = new Date().toISOString().split('T')[0];
+        let selectedDateStr = getLocalDateStr();
         let currentYear = new Date().getFullYear();
         let currentMonth = new Date().getMonth(); // 0-indexed
+        let selectedScheduleColor = 'orange';
+        let editingScheduleId = null;
+        let todoFilter = 'all'; // 'all' | 'date' | 'done'
+        let todoLinkDate = false;
+        let editingTodoId = null;
         let isStatsOpen = false; // 통계 섹션 접기 상태 (기본 접힘)
         let currentRevFilter = 'all'; // 계시록 빠른 필터: 'all', '1-7', '8-14', '15-22', 'incomplete'
         let currentRevChapterId = 1;
@@ -536,10 +561,23 @@
                     return idbRecord.data;
                 }
             }
-            return lsData || { darkMode: false, dailyRecords: {}, revelationProgress: {}, evangelismProgress: {} };
+            return normalizeAppData(lsData);
         }
         // 복구 메시지 pending 플래그
         let _pendingRecoveryMsg = null;
+
+        function normalizeAppData(raw) {
+            const d = (raw && typeof raw === 'object') ? raw : {};
+            return {
+                ...d,
+                darkMode: !!d.darkMode,
+                dailyRecords: (d.dailyRecords && typeof d.dailyRecords === 'object') ? d.dailyRecords : {},
+                schedules: (d.schedules && typeof d.schedules === 'object') ? d.schedules : {},
+                todos: Array.isArray(d.todos) ? d.todos : [],
+                revelationProgress: (d.revelationProgress && typeof d.revelationProgress === 'object') ? d.revelationProgress : {},
+                evangelismProgress: (d.evangelismProgress && typeof d.evangelismProgress === 'object') ? d.evangelismProgress : {}
+            };
+        }
 
         // ====================================================
         // 🔥 Firebase & Cloud Firestore 기본 설정
@@ -562,7 +600,7 @@
         let lastSyncTimeString = '';
 
         // appData는 async 초기화 후 채워짐 (기본값으로 먼저 세팅)
-        let appData = { darkMode: false, dailyRecords: {}, revelationProgress: {}, evangelismProgress: {} };
+        let appData = normalizeAppData(null);
 
         window.onload = async function() {
             // 🔗 스마트폰 연동 링크(?fb_sync=...) 수신 처리
@@ -582,7 +620,7 @@
             }
 
             // ✅ localStorage + IndexedDB 중 최신 데이터 로드
-            appData = await loadBestData();
+            appData = normalizeAppData(await loadBestData());
 
             // 자동 로그인 처리 (localStorage 기준 영구 유지)
             let isLoggedIn = localStorage.getItem(AUTH_KEY);
@@ -732,12 +770,7 @@
                     const remoteData = doc.data();
                     if (remoteData) {
                         // 클라우드 데이터 적용
-                        appData = {
-                            darkMode: remoteData.darkMode || false,
-                            dailyRecords: remoteData.dailyRecords || {},
-                            revelationProgress: remoteData.revelationProgress || {},
-                            evangelismProgress: remoteData.evangelismProgress || {}
-                        };
+                        appData = normalizeAppData(remoteData);
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
                         saveToIDB(appData); // IDB에도 동기화
                         if (appData.darkMode) {
@@ -1020,12 +1053,7 @@
                 if (doc.exists) {
                     const remoteData = doc.data();
                     if (remoteData) {
-                        appData = {
-                            darkMode: remoteData.darkMode || false,
-                            dailyRecords: remoteData.dailyRecords || {},
-                            revelationProgress: remoteData.revelationProgress || {},
-                            evangelismProgress: remoteData.evangelismProgress || {}
-                        };
+                        appData = normalizeAppData(remoteData);
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
                         saveToIDB(appData); // IDB에도 동기화
                         renderContent();
@@ -1061,7 +1089,7 @@
                     try {
                         const parsed = JSON.parse(e.target.result);
                         if (parsed && typeof parsed === 'object') {
-                            appData = parsed;
+                            appData = normalizeAppData(parsed);
                             saveData();
                             renderContent();
                             if (appData.darkMode) {
@@ -1210,85 +1238,56 @@
             renderContent();
         }
 
+        function getSortedSchedules(dateStr) {
+            const list = (appData.schedules && Array.isArray(appData.schedules[dateStr])) ? appData.schedules[dateStr] : [];
+            return [...list].sort((a, b) => {
+                const ta = a.time || '99:99';
+                const tb = b.time || '99:99';
+                return ta.localeCompare(tb);
+            });
+        }
+
         function getDailyCalendarHTML() {
             const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
             const firstDayIndex = (new Date(currentYear, currentMonth, 1).getDay() + 6) % 7; // 월요일 시작 (0=월요일)
+            const todayStr = getLocalDateStr();
 
-            // --- 월간 통계 계산 (말씀 + 기도 + 운동 + 커피 합산 및 개별 통계) ---
-            let totalPossibleChecks = daysInMonth * 4;
-            let totalCheckedCount = 0;
-            let wordCount = 0;
-            let prayerCount = 0;
-            let exerciseCount = 0;
-            let coffeeCount = 0;
-            let perfectDaysCount = 0;
+            if (!appData.schedules) appData.schedules = {};
+            if (!Array.isArray(appData.todos)) appData.todos = [];
 
-            for (let d = 1; d <= daysInMonth; d++) {
-                const dayStr = String(d).padStart(2, '0');
-                const monthStr = String(currentMonth + 1).padStart(2, '0');
-                const dateKey = `${currentYear}-${monthStr}-${dayStr}`;
-                const record = appData.dailyRecords[dateKey];
-                if (record) {
-                    let dayDone = 0;
-                    if (record.word) { wordCount++; dayDone++; }
-                    if (record.prayer) { prayerCount++; dayDone++; }
-                    if (record.exercise) { exerciseCount++; dayDone++; }
-                    if (record.coffee) { coffeeCount++; dayDone++; }
-                    totalCheckedCount += dayDone;
-                    if (record.word && record.prayer && record.exercise && record.coffee) {
-                        perfectDaysCount++;
-                    }
-                }
-            }
-
-            const combinedPercent = Math.round((totalCheckedCount / totalPossibleChecks) * 100);
-            const wordPercent = Math.round((wordCount / daysInMonth) * 100);
-            const prayerPercent = Math.round((prayerCount / daysInMonth) * 100);
-            const exercisePercent = Math.round((exerciseCount / daysInMonth) * 100);
-            const coffeePercent = Math.round((coffeeCount / daysInMonth) * 100);
-
-            // --- 계시록 1~22장 완료 통계 계산 ---
-            let totalRevSubTopics = 0;
-            let completedRevSubTopics = 0;
-            let completedChaptersCount = 0;
-
-            revelationChapters.forEach(chap => {
-                let chapTotal = chap.subs.length;
-                let chapDone = 0;
-                totalRevSubTopics += chapTotal;
-                chap.subs.forEach((sub, sIdx) => {
-                    const key = `${chap.id}_${sIdx}`;
-                    const prog = appData.revelationProgress[key];
-                    if (prog && prog.script && prog.speech) {
-                        completedRevSubTopics++;
-                        chapDone++;
-                    }
-                });
-                if (chapDone === chapTotal) {
-                    completedChaptersCount++;
+            // --- 월간 일정 수 & 전체 투두 요약 ---
+            let monthScheduleCount = 0;
+            const monthPrefix = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-`;
+            Object.keys(appData.schedules).forEach(dk => {
+                if (dk.startsWith(monthPrefix) && Array.isArray(appData.schedules[dk])) {
+                    monthScheduleCount += appData.schedules[dk].length;
                 }
             });
 
-            const revPercent = Math.round((completedRevSubTopics / totalRevSubTopics) * 100);
+            const pendingTodosCount = appData.todos.filter(t => !t.done).length;
+            const doneTodosCount = appData.todos.filter(t => t.done).length;
 
+            // --- 날짜별 미완료 투두 카운트 맵 ---
+            const dateTodoCountMap = {};
+            appData.todos.forEach(t => {
+                if (t.date && !t.done) {
+                    dateTodoCountMap[t.date] = (dateTodoCountMap[t.date] || 0) + 1;
+                }
+            });
+
+            // --- 캘린더 격자 HTML ---
             let calendarGridHTML = '';
-            // 빈 칸 (이전 달 공백)
             for (let i = 0; i < firstDayIndex; i++) {
-                calendarGridHTML += `<div class="aspect-square bg-slate-50/40 dark:bg-slate-900/30 rounded-lg sm:rounded-xl opacity-30"></div>`;
+                calendarGridHTML += `<div class="min-h-[54px] sm:min-h-[74px] bg-slate-50/40 dark:bg-slate-900/30 rounded-lg sm:rounded-xl opacity-30"></div>`;
             }
-
-            // 날짜 셀 생성 (세련된 컴팩트 디자인 - 한 화면 최적화)
-            const todayStr = new Date().toISOString().split('T')[0];
 
             for (let d = 1; d <= daysInMonth; d++) {
                 const dayStr = String(d).padStart(2, '0');
                 const monthStr = String(currentMonth + 1).padStart(2, '0');
                 const dateKey = `${currentYear}-${monthStr}-${dayStr}`;
-                const record = appData.dailyRecords[dateKey] || { word: false, prayer: false, exercise: false, coffee: false };
+                const daySchedules = getSortedSchedules(dateKey);
+                const dayPendingTodos = dateTodoCountMap[dateKey] || 0;
                 const isSelected = selectedDateStr === dateKey;
-                const checkedCount = (record.word ? 1 : 0) + (record.prayer ? 1 : 0) + (record.exercise ? 1 : 0) + (record.coffee ? 1 : 0);
-                const isComplete = checkedCount === 4;
-                const isPartial = checkedCount > 0 && checkedCount < 4;
                 const isToday = (todayStr === dateKey);
 
                 const dayOfWeek = (firstDayIndex + d - 1) % 7; // 0=Mon, 5=Sat, 6=Sun
@@ -1299,245 +1298,176 @@
                 if (isSunday) dayColorClass = "text-rose-600 dark:text-rose-400";
                 else if (isSaturday) dayColorClass = "text-sky-600 dark:text-sky-400";
 
-                // 세련된 배경 & 테두리 스타일
-                let cellBgClass = "bg-white dark:bg-slate-800/90 border-slate-200/80 dark:border-slate-700/60";
-                if (isComplete) {
-                    cellBgClass = "bg-orange-50/70 dark:bg-orange-950/20 border-orange-200 dark:border-orange-800/40 shadow-xs";
-                } else if (isPartial) {
-                    cellBgClass = "bg-slate-50/80 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700/70";
-                }
+                const cellBgClass = daySchedules.length > 0
+                    ? "bg-white dark:bg-slate-800/95 border-orange-200/70 dark:border-slate-600/80"
+                    : "bg-white dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700/60";
 
-                let selectClass = isSelected
-                    ? "ring-2 ring-orange-500 ring-offset-1 dark:ring-offset-slate-900 shadow-md scale-[1.02] z-10"
+                const selectClass = isSelected
+                    ? "ring-2 ring-orange-500 ring-offset-1 dark:ring-offset-slate-900 shadow-md z-10"
                     : "hover:border-orange-300 dark:hover:border-slate-500";
 
-                calendarGridHTML += `
-                    <div onclick="selectDate('${dateKey}')" class="min-h-[46px] sm:min-h-[58px] border rounded-lg sm:rounded-xl flex flex-col justify-between p-0.5 sm:p-1.5 cursor-pointer transition select-none ${cellBgClass} ${selectClass}">
-                        <div class="flex items-center justify-between leading-none px-0.5 pt-0.5">
-                            <span class="text-[10px] sm:text-xs font-bold ${dayColorClass}">${d}</span>
-                            ${isComplete ? '<i class="fa-solid fa-crown text-[8px] sm:text-[9.5px] text-amber-500 font-bold"></i>' : (isToday ? '<span class="w-1.5 h-1.5 rounded-full bg-orange-500"></span>' : '')}
+                const visibleSchedules = daySchedules.slice(0, 2);
+                const extraCount = daySchedules.length - visibleSchedules.length;
+
+                const pillsHTML = visibleSchedules.map(s => {
+                    const colorTheme = SCHEDULE_COLORS[s.color] || SCHEDULE_COLORS.orange;
+                    return `
+                        <div class="w-full text-left text-[8px] sm:text-[9.5px] font-semibold leading-tight py-[1.5px] px-1 rounded border truncate ${colorTheme.pill} ${s.done ? 'opacity-50 line-through' : ''}">
+                            ${s.time ? `<span class="opacity-75 mr-0.5 hidden sm:inline">${escapeHTML(s.time)}</span>` : ''}${escapeHTML(s.title)}
                         </div>
-                        <div class="grid grid-cols-2 gap-0.5 items-center w-full pb-0.5">
-                            ${record.word ? `
-                                <span class="w-full text-center text-[7px] sm:text-[8.5px] font-bold leading-none py-[1.5px] px-0.5 rounded bg-orange-100 dark:bg-orange-950/70 text-orange-700 dark:text-orange-300 border border-orange-200/60 dark:border-orange-800/40 truncate">
-                                    말씀
-                                </span>
-                            ` : ''}
-                            ${record.prayer ? `
-                                <span class="w-full text-center text-[7px] sm:text-[8.5px] font-bold leading-none py-[1.5px] px-0.5 rounded bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/40 truncate">
-                                    기도
-                                </span>
-                            ` : ''}
-                            ${record.exercise ? `
-                                <span class="w-full text-center text-[7px] sm:text-[8.5px] font-bold leading-none py-[1.5px] px-0.5 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/40 truncate">
-                                    운동
-                                </span>
-                            ` : ''}
-                            ${record.coffee ? `
-                                <span class="w-full text-center text-[7px] sm:text-[8.5px] font-bold leading-none py-[1.5px] px-0.5 rounded bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/40 truncate">
-                                    커피
-                                </span>
-                            ` : ''}
+                    `;
+                }).join('');
+
+                calendarGridHTML += `
+                    <div onclick="selectDate('${dateKey}')" class="min-h-[54px] sm:min-h-[74px] border rounded-lg sm:rounded-xl flex flex-col justify-start p-0.5 sm:p-1 cursor-pointer transition select-none overflow-hidden ${cellBgClass} ${selectClass}">
+                        <div class="flex items-center justify-between leading-none px-0.5 pt-0.5 mb-0.5 sm:mb-1">
+                            <span class="text-[10px] sm:text-xs font-bold ${isToday ? 'px-1 py-[1px] rounded bg-orange-500 text-white' : dayColorClass}">${d}</span>
+                            <div class="flex items-center gap-0.5">
+                                ${dayPendingTodos > 0 ? `<span class="text-[8px] sm:text-[9px] font-bold text-emerald-600 dark:text-emerald-400" title="할 일 ${dayPendingTodos}개">✓${dayPendingTodos}</span>` : ''}
+                                ${extraCount > 0 ? `<span class="text-[8px] sm:text-[9px] font-bold text-slate-400">+${extraCount}</span>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex flex-col gap-0.5 w-full">
+                            ${pillsHTML}
                         </div>
                     </div>
                 `;
             }
 
-            const currentRecord = appData.dailyRecords[selectedDateStr] || { word: false, prayer: false, exercise: false, coffee: false };
+            // --- 선택된 날짜의 일정 목록 HTML ---
+            const selectedSchedules = getSortedSchedules(selectedDateStr);
             const weekDayKor = ['일', '월', '화', '수', '목', '금', '토'][new Date(selectedDateStr + 'T00:00:00').getDay()] || '';
+            const shortSelectedDate = selectedDateStr.slice(5).replace('-', '/');
+
+            const scheduleListHTML = selectedSchedules.length > 0 ? selectedSchedules.map(s => {
+                const colorTheme = SCHEDULE_COLORS[s.color] || SCHEDULE_COLORS.orange;
+                if (editingScheduleId === s.id) {
+                    return `
+                        <div class="p-2 rounded-xl border border-orange-300 dark:border-orange-700 bg-orange-50/40 dark:bg-slate-900/70 space-y-1.5">
+                            <div class="flex items-center gap-1.5">
+                                <input type="time" id="edit-schedule-time" value="${escapeHTML(s.time || '')}" class="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+                                <input type="text" id="edit-schedule-title" value="${escapeHTML(s.title)}" onkeydown="if(event.key==='Enter') saveEditSchedule('${s.id}')" class="flex-1 min-w-0 px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-orange-500">
+                            </div>
+                            <div class="flex justify-end gap-1.5">
+                                <button type="button" onclick="cancelEditSchedule()" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-semibold">취소</button>
+                                <button type="button" onclick="saveEditSchedule('${s.id}')" class="px-2.5 py-1 rounded-lg bg-orange-600 text-white text-[11px] font-bold">저장</button>
+                            </div>
+                        </div>
+                    `;
+                }
+                return `
+                    <div class="group flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200/80 dark:border-slate-700/80 border-l-4 ${colorTheme.bar} bg-slate-50/60 dark:bg-slate-900/40 hover:bg-white dark:hover:bg-slate-800 transition">
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                            <button type="button" onclick="toggleScheduleDone('${s.id}')" class="w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition ${s.done ? 'bg-orange-500 border-orange-500 text-white' : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-transparent hover:border-orange-400'}">
+                                <i class="fa-solid fa-check text-[9px]"></i>
+                            </button>
+                            <div class="min-w-0 flex-1 flex items-center gap-1.5">
+                                ${s.time ? `<span class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-bold shrink-0">${escapeHTML(s.time)}</span>` : ''}
+                                <span class="text-xs sm:text-sm font-semibold truncate ${s.done ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100'}">${escapeHTML(s.title)}</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="startEditSchedule('${s.id}')" title="수정" class="w-6 h-6 rounded-lg text-slate-400 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-slate-700 flex items-center justify-center text-[11px] transition">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button type="button" onclick="deleteSchedule('${s.id}')" title="삭제" class="w-6 h-6 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-slate-700 flex items-center justify-center text-[11px] transition">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('') : `
+                <div class="text-center py-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-700/80 text-xs text-slate-400">
+                    등록된 일정이 없습니다. 위에서 바로 추가해보세요.
+                </div>
+            `;
+
+            const colorDotsHTML = Object.keys(SCHEDULE_COLORS).map(ck => {
+                const c = SCHEDULE_COLORS[ck];
+                const isActive = selectedScheduleColor === ck;
+                return `
+                    <button type="button" onclick="setScheduleColor('${ck}')" title="${c.name}" class="w-4 h-4 rounded-full ${c.dot} transition ${isActive ? 'ring-2 ring-offset-2 ring-slate-400 dark:ring-offset-slate-800 scale-110' : 'opacity-60 hover:opacity-100'}"></button>
+                `;
+            }).join('');
+
+            // --- 투두리스트 필터링 및 정렬 ---
+            let filteredTodos = [...appData.todos];
+            if (todoFilter === 'date') {
+                filteredTodos = filteredTodos.filter(t => t.date === selectedDateStr);
+            } else if (todoFilter === 'done') {
+                filteredTodos = filteredTodos.filter(t => t.done);
+            }
+            // 미완료 우선, 최신순
+            filteredTodos.sort((a, b) => {
+                if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+                return (b.createdAt || 0) - (a.createdAt || 0);
+            });
+
+            const todoListHTML = filteredTodos.length > 0 ? filteredTodos.map(t => {
+                if (editingTodoId === t.id) {
+                    return `
+                        <div class="p-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50/40 dark:bg-slate-900/70 space-y-1.5">
+                            <input type="text" id="edit-todo-text" value="${escapeHTML(t.text)}" onkeydown="if(event.key==='Enter') saveEditTodo('${t.id}')" class="w-full px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                            <div class="flex justify-end gap-1.5">
+                                <button type="button" onclick="cancelEditTodo()" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-semibold">취소</button>
+                                <button type="button" onclick="saveEditTodo('${t.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">저장</button>
+                            </div>
+                        </div>
+                    `;
+                }
+                return `
+                    <div class="group flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/40 hover:bg-white dark:hover:bg-slate-800 transition">
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                            <button type="button" onclick="toggleTodoDone('${t.id}')" class="w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition ${t.done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-transparent hover:border-emerald-400'}">
+                                <i class="fa-solid fa-check text-[9px]"></i>
+                            </button>
+                            <span onclick="toggleTodoDone('${t.id}')" class="text-xs sm:text-sm font-medium truncate cursor-pointer select-none ${t.done ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100'}">${escapeHTML(t.text)}</span>
+                            ${t.date ? `<button type="button" onclick="jumpToDate('${t.date}')" title="이 날짜로 이동" class="px-1.5 py-0.5 rounded bg-orange-100/80 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 text-[10px] font-bold shrink-0 hover:underline">${t.date.slice(5).replace('-', '/')}</button>` : ''}
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="startEditTodo('${t.id}')" title="수정" class="w-6 h-6 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-700 flex items-center justify-center text-[11px] transition">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button type="button" onclick="deleteTodo('${t.id}')" title="삭제" class="w-6 h-6 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-slate-700 flex items-center justify-center text-[11px] transition">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('') : `
+                <div class="text-center py-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-700/80 text-xs text-slate-400">
+                    ${todoFilter === 'done' ? '완료된 할 일이 없습니다.' : (todoFilter === 'date' ? `${shortSelectedDate}에 등록된 할 일이 없습니다.` : '등록된 할 일이 없습니다. 할 일을 추가해보세요!')}
+                </div>
+            `;
+
+            const isDateLinkActive = todoFilter === 'date' || todoLinkDate;
 
             return `
-                <div class="max-w-5xl mx-auto space-y-2 sm:space-y-3.5 pb-4 sm:pb-6">
-                    <!-- 상단 컴팩트 습관 체크 바 (스크롤 없이 바로 클릭 & 확인) -->
-                    <div class="bg-white dark:bg-slate-800 p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-2">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center space-x-1.5 min-w-0">
-                                <span class="w-2 h-2 rounded-full bg-orange-500 shrink-0"></span>
-                                <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
-                                    <span class="text-orange-600 dark:text-orange-400 font-extrabold">${selectedDateStr} (${weekDayKor})</span> 습관 체크
-                                </h3>
-                            </div>
-                            <button type="button" onclick="toggleStatsSection()" class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-700/70 text-[10px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-orange-600 flex items-center gap-1 transition shrink-0 select-none">
-                                <i class="fa-solid fa-chart-pie text-orange-500"></i>
-                                <span>통계 ${isStatsOpen ? '접기 ▲' : '보기 ▼'}</span>
-                            </button>
-                        </div>
-
-                        <!-- 4가지 습관 토글 버튼 (가로 4등분 원터치 버튼) -->
-                        <div class="grid grid-cols-4 gap-1.5 sm:gap-2.5">
-                            <button type="button" onclick="toggleDailyHabit('word')" class="relative flex flex-col sm:flex-row items-center justify-center sm:justify-between p-1.5 sm:p-2.5 rounded-lg sm:rounded-xl border transition-all active:scale-[0.97] select-none ${currentRecord.word ? 'bg-orange-500/10 border-orange-500/80 text-orange-600 dark:text-orange-400 font-bold shadow-xs' : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium hover:border-slate-300'}">
-                                <div class="flex items-center gap-1 truncate">
-                                    <i class="fa-solid fa-book-open text-xs sm:text-sm ${currentRecord.word ? 'text-orange-500' : 'text-slate-400'}"></i>
-                                    <span class="text-[11px] sm:text-xs truncate">말씀</span>
-                                </div>
-                                <div class="w-4 h-4 sm:w-5 sm:h-5 rounded-md sm:rounded-lg flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 transition ${currentRecord.word ? 'bg-orange-500 text-white shadow-xs' : 'border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-transparent'}">
-                                    <i class="fa-solid fa-check text-[9px] sm:text-[11px]"></i>
-                                </div>
-                            </button>
-
-                            <button type="button" onclick="toggleDailyHabit('prayer')" class="relative flex flex-col sm:flex-row items-center justify-center sm:justify-between p-1.5 sm:p-2.5 rounded-lg sm:rounded-xl border transition-all active:scale-[0.97] select-none ${currentRecord.prayer ? 'bg-indigo-500/10 border-indigo-500/80 text-indigo-600 dark:text-indigo-400 font-bold shadow-xs' : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium hover:border-slate-300'}">
-                                <div class="flex items-center gap-1 truncate">
-                                    <i class="fa-solid fa-hands-praying text-xs sm:text-sm ${currentRecord.prayer ? 'text-indigo-500' : 'text-slate-400'}"></i>
-                                    <span class="text-[11px] sm:text-xs truncate">기도</span>
-                                </div>
-                                <div class="w-4 h-4 sm:w-5 sm:h-5 rounded-md sm:rounded-lg flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 transition ${currentRecord.prayer ? 'bg-indigo-500 text-white shadow-xs' : 'border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-transparent'}">
-                                    <i class="fa-solid fa-check text-[9px] sm:text-[11px]"></i>
-                                </div>
-                            </button>
-
-                            <button type="button" onclick="toggleDailyHabit('exercise')" class="relative flex flex-col sm:flex-row items-center justify-center sm:justify-between p-1.5 sm:p-2.5 rounded-lg sm:rounded-xl border transition-all active:scale-[0.97] select-none ${currentRecord.exercise ? 'bg-emerald-500/10 border-emerald-500/80 text-emerald-600 dark:text-emerald-400 font-bold shadow-xs' : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium hover:border-slate-300'}">
-                                <div class="flex items-center gap-1 truncate">
-                                    <i class="fa-solid fa-person-running text-xs sm:text-sm ${currentRecord.exercise ? 'text-emerald-500' : 'text-slate-400'}"></i>
-                                    <span class="text-[11px] sm:text-xs truncate">운동</span>
-                                </div>
-                                <div class="w-4 h-4 sm:w-5 sm:h-5 rounded-md sm:rounded-lg flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 transition ${currentRecord.exercise ? 'bg-emerald-500 text-white shadow-xs' : 'border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-transparent'}">
-                                    <i class="fa-solid fa-check text-[9px] sm:text-[11px]"></i>
-                                </div>
-                            </button>
-
-                            <button type="button" onclick="toggleDailyHabit('coffee')" class="relative flex flex-col sm:flex-row items-center justify-center sm:justify-between p-1.5 sm:p-2.5 rounded-lg sm:rounded-xl border transition-all active:scale-[0.97] select-none ${currentRecord.coffee ? 'bg-amber-500/10 border-amber-500/80 text-amber-600 dark:text-amber-400 font-bold shadow-xs' : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium hover:border-slate-300'}">
-                                <div class="flex items-center gap-1 truncate">
-                                    <i class="fa-solid fa-mug-hot text-xs sm:text-sm ${currentRecord.coffee ? 'text-amber-500' : 'text-slate-400'}"></i>
-                                    <span class="text-[11px] sm:text-xs truncate" title="커피 (하루 1잔 이하)">커피</span>
-                                </div>
-                                <div class="w-4 h-4 sm:w-5 sm:h-5 rounded-md sm:rounded-lg flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 transition ${currentRecord.coffee ? 'bg-amber-500 text-white shadow-xs' : 'border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-transparent'}">
-                                    <i class="fa-solid fa-check text-[9px] sm:text-[11px]"></i>
-                                </div>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- 통계 요약 카드 (접힘/펼침 아코디언) -->
-                    ${isStatsOpen ? `
-                    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs p-3.5 sm:p-5 transition-all space-y-3 sm:space-y-4">
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5">
-                            <div class="bg-slate-50/70 dark:bg-slate-900/40 p-4 sm:p-5 rounded-xl border border-slate-200/70 dark:border-slate-700/60 space-y-3">
-                                <div class="flex items-center justify-between border-b border-slate-200/60 dark:border-slate-700/60 pb-2.5">
-                                    <div class="min-w-0 pr-2">
-                                        <h3 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base flex items-center truncate">
-                                            <i class="fa-solid fa-chart-line text-orange-500 mr-2 shrink-0"></i>
-                                            <span class="truncate">${currentYear}년 ${currentMonth + 1}월 습관 통계</span>
-                                        </h3>
-                                        <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">말씀 · 기도 · 운동 · 커피 종합 이행률</p>
-                                    </div>
-                                    <span class="px-2.5 py-1 rounded-full bg-orange-100 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 text-xs font-bold shrink-0">
-                                        달성률 ${combinedPercent}%
-                                    </span>
-                                </div>
-
-                                <div class="space-y-2.5">
-                                    <div class="space-y-1">
-                                        <div class="flex justify-between items-center text-xs font-semibold text-slate-700 dark:text-slate-300">
-                                            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-orange-500"></span>📖 말씀 달성</span>
-                                            <span class="text-orange-600 dark:text-orange-400 font-bold">${wordCount}일 / ${daysInMonth}일 (${wordPercent}%)</span>
-                                        </div>
-                                        <div class="w-full bg-slate-200/70 dark:bg-slate-700/60 h-2 rounded-full overflow-hidden">
-                                            <div class="bg-orange-500 h-full rounded-full transition-all duration-500" style="width: ${wordPercent}%"></div>
-                                        </div>
-                                    </div>
-
-                                    <div class="space-y-1">
-                                        <div class="flex justify-between items-center text-xs font-semibold text-slate-700 dark:text-slate-300">
-                                            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>🙏 기도 달성</span>
-                                            <span class="text-indigo-600 dark:text-indigo-400 font-bold">${prayerCount}일 / ${daysInMonth}일 (${prayerPercent}%)</span>
-                                        </div>
-                                        <div class="w-full bg-slate-200/70 dark:bg-slate-700/60 h-2 rounded-full overflow-hidden">
-                                            <div class="bg-indigo-500 h-full rounded-full transition-all duration-500" style="width: ${prayerPercent}%"></div>
-                                        </div>
-                                    </div>
-
-                                    <div class="space-y-1">
-                                        <div class="flex justify-between items-center text-xs font-semibold text-slate-700 dark:text-slate-300">
-                                            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>🏃 운동 달성</span>
-                                            <span class="text-emerald-600 dark:text-emerald-400 font-bold">${exerciseCount}일 / ${daysInMonth}일 (${exercisePercent}%)</span>
-                                        </div>
-                                        <div class="w-full bg-slate-200/70 dark:bg-slate-700/60 h-2 rounded-full overflow-hidden">
-                                            <div class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: ${exercisePercent}%"></div>
-                                        </div>
-                                    </div>
-
-                                    <div class="space-y-1">
-                                        <div class="flex justify-between items-center text-xs font-semibold text-slate-700 dark:text-slate-300">
-                                            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500"></span>☕ 커피 절제 (1잔 이하)</span>
-                                            <span class="text-amber-600 dark:text-amber-400 font-bold">${coffeeCount}일 / ${daysInMonth}일 (${coffeePercent}%)</span>
-                                        </div>
-                                        <div class="w-full bg-slate-200/70 dark:bg-slate-700/60 h-2 rounded-full overflow-hidden">
-                                            <div class="bg-amber-500 h-full rounded-full transition-all duration-500" style="width: ${coffeePercent}%"></div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="pt-2 text-[11px] text-slate-400 flex justify-between border-t border-slate-200/60 dark:border-slate-700/40">
-                                    <span>완벽 달성: <b class="text-slate-700 dark:text-slate-200">${perfectDaysCount}일</b></span>
-                                    <span>총 이행: <b class="text-slate-700 dark:text-slate-200">${totalCheckedCount}회</b></span>
-                                </div>
-                            </div>
-
-                            <div class="bg-slate-50/70 dark:bg-slate-900/40 p-4 sm:p-5 rounded-xl border border-slate-200/70 dark:border-slate-700/60 space-y-3">
-                                <div class="flex items-center justify-between border-b border-slate-200/60 dark:border-slate-700/60 pb-2.5">
-                                    <div class="min-w-0 pr-2">
-                                        <h3 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base flex items-center truncate">
-                                            <i class="fa-solid fa-book-bible text-orange-500 mr-2 shrink-0"></i>
-                                            <span class="truncate">계시록 1~22장 완료 현황</span>
-                                        </h3>
-                                        <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">전체 22개 장 마스터 진행률</p>
-                                    </div>
-                                    <span class="px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 text-xs font-bold shrink-0">
-                                        ${completedChaptersCount} / 22장 완료
-                                    </span>
-                                </div>
-
-                                <div class="space-y-2.5">
-                                    <div class="space-y-1">
-                                        <div class="flex justify-between items-center text-xs font-semibold text-slate-700 dark:text-slate-300">
-                                            <span>소주제 암송 및 스피치 완성도</span>
-                                            <span class="text-emerald-600 dark:text-emerald-400 font-bold">${completedRevSubTopics} / ${totalRevSubTopics} (${revPercent}%)</span>
-                                        </div>
-                                        <div class="w-full bg-slate-200/70 dark:bg-slate-700/60 h-2 rounded-full overflow-hidden">
-                                            <div class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: ${revPercent}%"></div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="pt-2 text-[11px] text-slate-400 flex justify-between items-center border-t border-slate-200/60 dark:border-slate-700/40">
-                                    <span>미완료 장수: <b class="text-slate-700 dark:text-slate-200">${22 - completedChaptersCount}개 장</b></span>
-                                    <span class="text-orange-600 dark:text-orange-400 font-semibold cursor-pointer hover:underline text-xs" onclick="switchTab('revelation')">계시록 작성 &rarr;</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    ` : ''}
-
-                    <!-- 캘린더 카드 (상단 습관 체크와 한눈에 보이는 구조) -->
-                    <div class="bg-white dark:bg-slate-800 p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-2 sm:space-y-3">
-                        <!-- 캘린더 상단 헤더 및 범례 -->
-                        <div class="flex flex-col sm:flex-row justify-between items-center gap-1.5 sm:gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-2">
+                <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 pb-6">
+                    <!-- 왼쪽: 일정 캘린더 -->
+                    <div class="lg:col-span-7 bg-white dark:bg-slate-800 p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-2.5 self-start">
+                        <!-- 캘린더 상단 헤더 -->
+                        <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-2.5">
                             <div class="flex items-center space-x-1.5">
-                                <button onclick="changeMonth(-1)" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center hover:bg-slate-200 transition">
+                                <button type="button" onclick="changeMonth(-1)" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center hover:bg-slate-200 transition">
                                     <i class="fa-solid fa-chevron-left text-[11px]"></i>
                                 </button>
                                 <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white px-1">${currentYear}년 ${currentMonth + 1}월</h3>
-                                <button onclick="changeMonth(1)" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center hover:bg-slate-200 transition">
+                                <button type="button" onclick="changeMonth(1)" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center hover:bg-slate-200 transition">
                                     <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                                </button>
+                                <button type="button" onclick="goToToday()" class="ml-1 px-2 py-1 rounded-lg bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 text-[11px] font-bold hover:bg-orange-100 transition">
+                                    오늘
                                 </button>
                             </div>
 
-                            <!-- 세련된 미니 범례 -->
-                            <div class="flex items-center gap-1 sm:gap-1.5 text-xs font-medium flex-wrap justify-center">
-                                <div class="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-orange-100/80 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200/60 dark:border-orange-800/40">
-                                    <span class="text-[9px] sm:text-[10px] font-bold">말씀 ${wordCount}일</span>
-                                </div>
-                                <div class="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-indigo-100/80 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/40">
-                                    <span class="text-[9px] sm:text-[10px] font-bold">기도 ${prayerCount}일</span>
-                                </div>
-                                <div class="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-100/80 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/40">
-                                    <span class="text-[9px] sm:text-[10px] font-bold">운동 ${exerciseCount}일</span>
-                                </div>
-                                <div class="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/40">
-                                    <span class="text-[9px] sm:text-[10px] font-bold">커피 ${coffeeCount}일</span>
-                                </div>
-                                <div class="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700/60 text-slate-700 dark:text-slate-300">
-                                    <i class="fa-solid fa-crown text-[8px] text-amber-500"></i>
-                                    <span class="text-[9px] sm:text-[10px] font-bold">완벽 ${perfectDaysCount}일</span>
-                                </div>
+                            <div class="flex items-center gap-1.5 text-[10px] sm:text-xs font-bold">
+                                <span class="px-2 py-0.5 rounded-lg bg-orange-100/80 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300">
+                                    일정 ${monthScheduleCount}건
+                                </span>
+                                <span class="px-2 py-0.5 rounded-lg bg-emerald-100/80 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">
+                                    할 일 ${pendingTodosCount}개
+                                </span>
                             </div>
                         </div>
 
@@ -1557,40 +1487,299 @@
                             ${calendarGridHTML}
                         </div>
                     </div>
+
+                    <!-- 오른쪽: 선택 날짜 일정 + 투두리스트 -->
+                    <div class="lg:col-span-5 space-y-3 sm:space-y-4">
+                        <!-- 1. 선택 날짜 일정 카드 -->
+                        <div class="bg-white dark:bg-slate-800 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                    <i class="fa-regular fa-calendar text-orange-500"></i>
+                                    <span class="text-orange-600 dark:text-orange-400 font-extrabold">${selectedDateStr} (${weekDayKor})</span>
+                                    <span>일정</span>
+                                </h3>
+                                <span class="text-[11px] font-bold text-slate-400">${selectedSchedules.length}건</span>
+                            </div>
+
+                            <!-- 빠른 일정 추가 바 -->
+                            <div class="bg-slate-50 dark:bg-slate-900/50 p-2 rounded-xl border border-slate-200/80 dark:border-slate-700/70 space-y-2">
+                                <div class="flex items-center gap-1.5">
+                                    <input type="time" id="schedule-time-input" class="w-[92px] sm:w-[100px] px-1.5 py-1.5 text-[11px] sm:text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shrink-0 focus:outline-none focus:ring-1 focus:ring-orange-500" title="시간 (선택)">
+                                    <input type="text" id="schedule-title-input" placeholder="새 일정 입력..." onkeydown="if(event.key==='Enter') addSchedule()" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-orange-500">
+                                    <button type="button" onclick="addSchedule()" class="px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-xs font-bold shrink-0 transition active:scale-95">
+                                        추가
+                                    </button>
+                                </div>
+                                <div class="flex items-center justify-between px-0.5">
+                                    <span class="text-[10px] text-slate-400 font-medium">색상 라벨</span>
+                                    <div class="flex items-center gap-2">
+                                        ${colorDotsHTML}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 일정 목록 -->
+                            <div class="space-y-1.5 max-h-[240px] overflow-y-auto custom-scrollbar">
+                                ${scheduleListHTML}
+                            </div>
+                        </div>
+
+                        <!-- 2. 투두리스트 카드 -->
+                        <div class="bg-white dark:bg-slate-800 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-2.5">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                    <i class="fa-solid fa-list-check text-emerald-500"></i>
+                                    <span>투두리스트</span>
+                                    <span class="px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">${pendingTodosCount}</span>
+                                </h3>
+                                <div class="flex items-center gap-1 text-[10px] sm:text-[11px] font-bold select-none">
+                                    <button type="button" onclick="setTodoFilter('all')" class="px-2 py-0.5 rounded-lg transition ${todoFilter === 'all' ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'}">전체</button>
+                                    <button type="button" onclick="setTodoFilter('date')" class="px-2 py-0.5 rounded-lg transition ${todoFilter === 'date' ? 'bg-orange-500 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'}">${shortSelectedDate}</button>
+                                    <button type="button" onclick="setTodoFilter('done')" class="px-2 py-0.5 rounded-lg transition ${todoFilter === 'done' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'}">완료</button>
+                                </div>
+                            </div>
+
+                            <!-- 빠른 할 일 추가 바 -->
+                            <div class="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900/50 p-2 rounded-xl border border-slate-200/80 dark:border-slate-700/70">
+                                <input type="text" id="todo-text-input" placeholder="할 일 입력..." onkeydown="if(event.key==='Enter') addTodo()" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                                <button type="button" onclick="toggleTodoLinkDate()" title="선택 날짜(${shortSelectedDate}) 연결" class="px-2 py-1.5 rounded-lg border text-[10px] font-bold shrink-0 transition ${isDateLinkActive ? 'bg-orange-100 dark:bg-orange-950/60 border-orange-300 text-orange-700 dark:text-orange-300' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400'}">
+                                    <i class="fa-regular fa-calendar mr-0.5"></i>${shortSelectedDate}
+                                </button>
+                                <button type="button" onclick="addTodo()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shrink-0 transition active:scale-95">
+                                    추가
+                                </button>
+                            </div>
+
+                            <!-- 할 일 목록 -->
+                            <div class="space-y-1.5 max-h-[260px] overflow-y-auto custom-scrollbar">
+                                ${todoListHTML}
+                            </div>
+
+                            ${doneTodosCount > 0 ? `
+                                <div class="flex justify-end pt-1 border-t border-slate-100 dark:border-slate-700/60">
+                                    <button type="button" onclick="clearDoneTodos()" class="text-[11px] font-semibold text-slate-400 hover:text-red-500 transition">
+                                        <i class="fa-solid fa-broom mr-1"></i>완료된 할 일 비우기 (${doneTodosCount})
+                                    </button>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
                 </div>
             `;
         }
 
         function selectDate(dateStr) {
             selectedDateStr = dateStr;
+            editingScheduleId = null;
             renderContent();
         }
 
-        function toggleDailyHabit(key) {
-            if (!appData.dailyRecords[selectedDateStr]) {
-                appData.dailyRecords[selectedDateStr] = { word: false, prayer: false, exercise: false, coffee: false };
+        function jumpToDate(dateStr) {
+            if (!dateStr) return;
+            const parts = dateStr.split('-');
+            if (parts.length === 3) {
+                currentYear = parseInt(parts[0], 10);
+                currentMonth = parseInt(parts[1], 10) - 1;
             }
-            const currentVal = !!appData.dailyRecords[selectedDateStr][key];
-            appData.dailyRecords[selectedDateStr][key] = !currentVal;
-            saveData();
+            selectedDateStr = dateStr;
+            editingScheduleId = null;
             renderContent();
-
-            let msg = '';
-            if (key === 'word') msg = !currentVal ? '📖 말씀 완료!' : '말씀 취소';
-            else if (key === 'prayer') msg = !currentVal ? '🙏 기도 완료!' : '기도 취소';
-            else if (key === 'exercise') msg = !currentVal ? '🏃 운동 완료!' : '운동 취소';
-            else if (key === 'coffee') msg = !currentVal ? '☕ 커피 절제 완료 (1잔 이하)!' : '커피 체크 취소';
-            showToast(msg);
         }
 
-        function updateDailyHabit(key, val) {
-            if (!appData.dailyRecords[selectedDateStr]) {
-                appData.dailyRecords[selectedDateStr] = { word: false, prayer: false, exercise: false, coffee: false };
+        function goToToday() {
+            const now = new Date();
+            currentYear = now.getFullYear();
+            currentMonth = now.getMonth();
+            selectedDateStr = getLocalDateStr(now);
+            editingScheduleId = null;
+            renderContent();
+        }
+
+        function setScheduleColor(colorKey) {
+            selectedScheduleColor = colorKey;
+            renderContent();
+        }
+
+        function addSchedule() {
+            const titleInput = document.getElementById('schedule-title-input');
+            const timeInput = document.getElementById('schedule-time-input');
+            if (!titleInput) return;
+            const title = titleInput.value.trim();
+            if (!title) {
+                showToast('일정 내용을 입력해주세요.');
+                titleInput.focus();
+                return;
             }
-            appData.dailyRecords[selectedDateStr][key] = val;
+            const time = timeInput ? timeInput.value.trim() : '';
+            if (!appData.schedules) appData.schedules = {};
+            if (!Array.isArray(appData.schedules[selectedDateStr])) {
+                appData.schedules[selectedDateStr] = [];
+            }
+            appData.schedules[selectedDateStr].push({
+                id: 'sch_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                title,
+                time,
+                color: selectedScheduleColor || 'orange',
+                done: false
+            });
             saveData();
             renderContent();
-            showToast('일일 습관이 저장되었습니다.');
+            showToast('일정이 추가되었습니다.');
+        }
+
+        function toggleScheduleDone(id) {
+            const list = appData.schedules?.[selectedDateStr];
+            if (!Array.isArray(list)) return;
+            const item = list.find(s => s.id === id);
+            if (!item) return;
+            item.done = !item.done;
+            saveData();
+            renderContent();
+        }
+
+        function startEditSchedule(id) {
+            editingScheduleId = id;
+            renderContent();
+            setTimeout(() => {
+                const el = document.getElementById('edit-schedule-title');
+                if (el) el.focus();
+            }, 30);
+        }
+
+        function cancelEditSchedule() {
+            editingScheduleId = null;
+            renderContent();
+        }
+
+        function saveEditSchedule(id) {
+            const titleEl = document.getElementById('edit-schedule-title');
+            const timeEl = document.getElementById('edit-schedule-time');
+            const newTitle = titleEl ? titleEl.value.trim() : '';
+            if (!newTitle) {
+                showToast('일정 내용을 입력해주세요.');
+                return;
+            }
+            const list = appData.schedules?.[selectedDateStr];
+            if (!Array.isArray(list)) return;
+            const item = list.find(s => s.id === id);
+            if (item) {
+                item.title = newTitle;
+                item.time = timeEl ? timeEl.value.trim() : '';
+                saveData();
+                showToast('일정이 수정되었습니다.');
+            }
+            editingScheduleId = null;
+            renderContent();
+        }
+
+        function deleteSchedule(id) {
+            const list = appData.schedules?.[selectedDateStr];
+            if (!Array.isArray(list)) return;
+            appData.schedules[selectedDateStr] = list.filter(s => s.id !== id);
+            if (appData.schedules[selectedDateStr].length === 0) {
+                delete appData.schedules[selectedDateStr];
+            }
+            if (editingScheduleId === id) editingScheduleId = null;
+            saveData();
+            renderContent();
+            showToast('일정이 삭제되었습니다.');
+        }
+
+        function setTodoFilter(filter) {
+            todoFilter = filter;
+            editingTodoId = null;
+            renderContent();
+        }
+
+        function toggleTodoLinkDate() {
+            if (todoFilter === 'date') {
+                todoFilter = 'all';
+                todoLinkDate = false;
+            } else {
+                todoLinkDate = !todoLinkDate;
+            }
+            renderContent();
+        }
+
+        function addTodo() {
+            const input = document.getElementById('todo-text-input');
+            if (!input) return;
+            const text = input.value.trim();
+            if (!text) {
+                showToast('할 일을 입력해주세요.');
+                input.focus();
+                return;
+            }
+            if (!Array.isArray(appData.todos)) appData.todos = [];
+            const attachDate = (todoFilter === 'date' || todoLinkDate) ? selectedDateStr : '';
+            appData.todos.unshift({
+                id: 'todo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                text,
+                done: false,
+                date: attachDate,
+                createdAt: Date.now()
+            });
+            if (todoFilter === 'done') todoFilter = 'all';
+            saveData();
+            renderContent();
+            showToast('할 일이 추가되었습니다.');
+        }
+
+        function toggleTodoDone(id) {
+            if (!Array.isArray(appData.todos)) return;
+            const item = appData.todos.find(t => t.id === id);
+            if (!item) return;
+            item.done = !item.done;
+            saveData();
+            renderContent();
+        }
+
+        function startEditTodo(id) {
+            editingTodoId = id;
+            renderContent();
+            setTimeout(() => {
+                const el = document.getElementById('edit-todo-text');
+                if (el) el.focus();
+            }, 30);
+        }
+
+        function cancelEditTodo() {
+            editingTodoId = null;
+            renderContent();
+        }
+
+        function saveEditTodo(id) {
+            const el = document.getElementById('edit-todo-text');
+            const newText = el ? el.value.trim() : '';
+            if (!newText) {
+                showToast('할 일을 입력해주세요.');
+                return;
+            }
+            const item = appData.todos?.find(t => t.id === id);
+            if (item) {
+                item.text = newText;
+                saveData();
+                showToast('할 일이 수정되었습니다.');
+            }
+            editingTodoId = null;
+            renderContent();
+        }
+
+        function deleteTodo(id) {
+            if (!Array.isArray(appData.todos)) return;
+            appData.todos = appData.todos.filter(t => t.id !== id);
+            if (editingTodoId === id) editingTodoId = null;
+            saveData();
+            renderContent();
+            showToast('할 일이 삭제되었습니다.');
+        }
+
+        function clearDoneTodos() {
+            if (!Array.isArray(appData.todos)) return;
+            appData.todos = appData.todos.filter(t => !t.done);
+            saveData();
+            renderContent();
+            showToast('완료된 할 일을 정리했습니다.');
         }
 
         function getRevelationMasterHTML() {
