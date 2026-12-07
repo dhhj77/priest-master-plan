@@ -32,11 +32,15 @@
     <!-- Google Fonts Noto Sans KR -->
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        html, body { height: 100%; height: 100dvh; }
         body { font-family: 'Noto Sans KR', sans-serif; -webkit-tap-highlight-color: transparent; }
+        button, input, select, textarea { touch-action: manipulation; }
         .custom-scrollbar::-webkit-scrollbar { width: 4px; height: 4px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
         .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #475569; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         html.is-authenticated #login-overlay { display: none !important; }
         html.is-authenticated #app { display: flex !important; }
         @keyframes todayBlinkBorder {
@@ -121,8 +125,12 @@
                 <!-- Menu Items -->
                 <nav class="p-4 space-y-1.5">
                     <button onclick="switchTab('daily')" id="nav-daily" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-orange-50 dark:hover:bg-slate-700/50 hover:text-orange-600 dark:hover:text-orange-400">
-                        <i class="fa-solid fa-calendar-check w-5 text-center"></i>
-                        <span>일정 & 투두 캘린더</span>
+                        <i class="fa-solid fa-calendar-days w-5 text-center"></i>
+                        <span>일정 캘린더</span>
+                    </button>
+                    <button onclick="switchTab('todos')" id="nav-todos" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-orange-50 dark:hover:bg-slate-700/50 hover:text-orange-600 dark:hover:text-orange-400">
+                        <i class="fa-solid fa-list-check w-5 text-center"></i>
+                        <span>투두리스트</span>
                     </button>
                     <button onclick="switchTab('revelation')" id="nav-revelation" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-orange-50 dark:hover:bg-slate-700/50 hover:text-orange-600 dark:hover:text-orange-400">
                         <i class="fa-solid fa-book-bible w-5 text-center"></i>
@@ -175,47 +183,51 @@
         <!-- Main Content Wrapper -->
         <div class="flex-1 flex flex-col h-full overflow-hidden">
             <!-- Mobile Header Bar -->
-            <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 flex items-center justify-between md:hidden shrink-0 transition-all">
-                <div class="flex items-center space-x-2.5">
-                    <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-orange-500 to-amber-500 flex items-center justify-center text-white shadow-sm">
-                        <i class="fa-solid fa-crown text-sm"></i>
+            <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 flex items-center justify-between md:hidden shrink-0 transition-all">
+                <div class="flex items-center space-x-2">
+                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-orange-500 to-amber-500 flex items-center justify-center text-white shadow-sm">
+                        <i class="fa-solid fa-crown text-xs"></i>
                     </div>
                     <h1 class="font-bold text-slate-900 dark:text-white text-sm">제사장 마스터 플랜</h1>
                 </div>
-                <div class="flex items-center space-x-2">
-                    <button onclick="openFirebaseModal()" class="relative w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 text-xs" title="Firebase 클라우드 연동">
+                <div class="flex items-center space-x-1.5">
+                    <button onclick="openFirebaseModal()" class="relative w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 text-xs" title="Firebase 클라우드 연동">
                         <i class="fa-solid fa-cloud"></i>
                         <span id="mobile-cloud-status-dot" class="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-slate-400 border border-white dark:border-slate-800"></span>
                     </button>
-                    <button onclick="exportData()" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 text-xs" title="백업">
+                    <button onclick="exportData()" class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 text-xs" title="백업">
                         <i class="fa-solid fa-download"></i>
                     </button>
-                    <button onclick="toggleDarkMode()" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 text-xs">
+                    <button onclick="toggleDarkMode()" class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 text-xs">
                         <i id="mobile-theme-icon" class="fa-solid fa-moon"></i>
                     </button>
-                    <button onclick="handleLogout()" class="w-8 h-8 rounded-lg bg-red-50 dark:bg-red-950/40 flex items-center justify-center text-red-600 text-xs" title="로그아웃">
+                    <button onclick="handleLogout()" class="w-7 h-7 rounded-lg bg-red-50 dark:bg-red-950/40 flex items-center justify-center text-red-600 text-xs" title="로그아웃">
                         <i class="fa-solid fa-arrow-right-from-bracket"></i>
                     </button>
                 </div>
             </header>
 
             <!-- Dynamic Content Container (한 화면 맞춤 컴팩트 여백) -->
-            <div id="content-container" class="flex-1 overflow-y-auto custom-scrollbar p-2 sm:p-3.5 md:p-5 pt-2 sm:pt-3 pb-4 sm:pb-6">
+            <div id="content-container" class="flex-1 overflow-y-auto custom-scrollbar p-2 sm:p-3.5 md:p-5 pt-1.5 sm:pt-3 pb-4 sm:pb-6">
                 <!-- Content injected via JS -->
             </div>
 
             <!-- Mobile Bottom Navigation Bar (하단 홈 인디케이터 여백 지원) -->
-            <nav class="md:hidden bg-white/95 dark:bg-slate-800/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-700/80 flex justify-around items-center px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] z-30 shrink-0">
-                <button onclick="switchTab('daily')" id="mob-nav-daily" class="flex flex-col items-center py-1 px-3 text-xs text-slate-500 dark:text-slate-400">
-                    <i class="fa-solid fa-calendar-check text-base mb-0.5"></i>
-                    <span>일정·투두</span>
+            <nav class="md:hidden bg-white/95 dark:bg-slate-800/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-700/80 flex justify-around items-center px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] z-30 shrink-0">
+                <button onclick="switchTab('daily')" id="mob-nav-daily" class="flex flex-col items-center py-1 px-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <i class="fa-solid fa-calendar-days text-sm mb-0.5"></i>
+                    <span>일정</span>
                 </button>
-                <button onclick="switchTab('revelation')" id="mob-nav-revelation" class="flex flex-col items-center py-1 px-3 text-xs text-slate-500 dark:text-slate-400">
-                    <i class="fa-solid fa-book-bible text-base mb-0.5"></i>
+                <button onclick="switchTab('todos')" id="mob-nav-todos" class="flex flex-col items-center py-1 px-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <i class="fa-solid fa-list-check text-sm mb-0.5"></i>
+                    <span>투두리스트</span>
+                </button>
+                <button onclick="switchTab('revelation')" id="mob-nav-revelation" class="flex flex-col items-center py-1 px-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <i class="fa-solid fa-book-bible text-sm mb-0.5"></i>
                     <span>계시록 증거</span>
                 </button>
-                <button onclick="switchTab('evangelism')" id="mob-nav-evangelism" class="flex flex-col items-center py-1 px-3 text-xs text-slate-500 dark:text-slate-400">
-                    <i class="fa-solid fa-fire-flame-curved text-base mb-0.5"></i>
+                <button onclick="switchTab('evangelism')" id="mob-nav-evangelism" class="flex flex-col items-center py-1 px-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <i class="fa-solid fa-fire-flame-curved text-sm mb-0.5"></i>
                     <span>전도 마스터</span>
                 </button>
             </nav>
@@ -255,8 +267,8 @@
     </div>
 
     <!-- Modal for Quick Schedule Management (캘린더 클릭 시 즉시 추가/수정/삭제) -->
-    <div id="quick-schedule-modal" onclick="if(event.target===this) closeQuickScheduleModal()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-2.5 sm:p-4 hidden">
-        <div class="bg-white dark:bg-slate-800 w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col max-h-[90vh] overflow-hidden">
+    <div id="quick-schedule-modal" onclick="if(event.target===this) closeQuickScheduleModal()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4 hidden">
+        <div class="bg-white dark:bg-slate-800 w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col max-h-[88dvh] overflow-hidden">
             <div class="p-3.5 sm:p-4 border-b border-slate-100 dark:border-slate-700/60 flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
                     <div class="w-8 h-8 rounded-xl bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 flex items-center justify-center text-sm shrink-0">
@@ -533,6 +545,27 @@
             return '';
         }
 
+        const REPEAT_OPTIONS = {
+            none: { label: '반복 안 함', short: '', badgeCls: '' },
+            weekly: { label: '매주 반복', short: '매주', badgeCls: 'bg-violet-100 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800/50' },
+            monthly: { label: '매월 반복', short: '매월', badgeCls: 'bg-fuchsia-100 dark:bg-fuchsia-950/70 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-200 dark:border-fuchsia-800/50' }
+        };
+
+        const REMINDER_LISTS = [
+            { id: 'default', name: '미리 알림', dot: 'bg-blue-500', ring: 'border-blue-500', fill: 'bg-blue-500 border-blue-500', text: 'text-blue-600 dark:text-blue-400', badge: 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300' },
+            { id: 'mission', name: '사명 · 말씀', dot: 'bg-orange-500', ring: 'border-orange-500', fill: 'bg-orange-500 border-orange-500', text: 'text-orange-600 dark:text-orange-400', badge: 'bg-orange-50 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300' },
+            { id: 'church', name: '교회 · 청년회', dot: 'bg-purple-500', ring: 'border-purple-500', fill: 'bg-purple-500 border-purple-500', text: 'text-purple-600 dark:text-purple-400', badge: 'bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300' },
+            { id: 'work', name: '직장', dot: 'bg-emerald-500', ring: 'border-emerald-500', fill: 'bg-emerald-500 border-emerald-500', text: 'text-emerald-600 dark:text-emerald-400', badge: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300' },
+            { id: 'personal', name: '개인', dot: 'bg-rose-500', ring: 'border-rose-500', fill: 'bg-rose-500 border-rose-500', text: 'text-rose-600 dark:text-rose-400', badge: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300' }
+        ];
+
+        const REMINDER_PRIORITIES = {
+            none: { label: '없음', mark: '', cls: '' },
+            low: { label: '낮음 (!)', mark: '!', cls: 'text-sky-600 dark:text-sky-400 font-extrabold' },
+            medium: { label: '보통 (!!)', mark: '!!', cls: 'text-orange-600 dark:text-orange-400 font-extrabold' },
+            high: { label: '높음 (!!!)', mark: '!!!', cls: 'text-red-600 dark:text-red-400 font-extrabold' }
+        };
+
         let currentTab = 'daily';
         let selectedDateStr = getLocalDateStr();
         let currentYear = new Date().getFullYear();
@@ -540,16 +573,31 @@
         let selectedScheduleColor = 'church';
         let selectedScheduleMethod = ''; // '' | '대면' | '줌'
         let selectedScheduleAllDay = false;
+        let selectedScheduleRepeat = 'none'; // 'none' | 'weekly' | 'monthly'
         let isAddScheduleOpen = false; // 웹 접속 시 일정 추가 영역 기본 접힘
         let editingScheduleId = null;
+        let editingScheduleOriginDate = null;
         let editingScheduleColor = 'church';
         let editingScheduleMethod = '';
         let editingScheduleAllDay = false;
+        let editingScheduleRepeat = 'none';
+        let deletingRepeatTarget = null; // { id, originDate, occurrenceDate }
         let quickModalDateStr = null;
         let quickModalShowAdd = false;
-        let todoFilter = 'all'; // 'all' | 'date' | 'done'
-        let todoLinkDate = false;
+
+        // 애플 미리 알림(투두리스트) 상태
+        let reminderSmartView = 'all'; // 'today' | 'scheduled' | 'all' | 'flagged' | 'done'
+        let reminderListFilter = 'all'; // 'all' | REMINDER_LISTS[i].id
+        let isReminderAddExpanded = false;
+        let newReminderDate = '';
+        let newReminderTime = '';
+        let newReminderPriority = 'none';
+        let newReminderFlagged = false;
+        let newReminderListId = 'default';
         let editingTodoId = null;
+        let editingTodoPriority = 'none';
+        let editingTodoFlagged = false;
+        let editingTodoListId = 'default';
         let isStatsOpen = false; // 통계 섹션 접기 상태 (기본 접힘)
         let currentRevFilter = 'all'; // 계시록 빠른 필터: 'all', '1-7', '8-14', '15-22', 'incomplete'
         let currentRevChapterId = 1;
@@ -1211,7 +1259,7 @@
 
         function switchTab(tab) {
             currentTab = tab;
-            const tabs = ['daily', 'revelation', 'evangelism'];
+            const tabs = ['daily', 'todos', 'revelation', 'evangelism'];
             tabs.forEach(t => {
                 const navBtn = document.getElementById(`nav-${t}`);
                 const mobBtn = document.getElementById(`mob-nav-${t}`);
@@ -1222,8 +1270,8 @@
                 }
                 if (mobBtn) {
                     mobBtn.className = t === tab
-                        ? "flex flex-col items-center py-1.5 px-3.5 rounded-xl text-xs font-bold text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/40 transition"
-                        : "flex flex-col items-center py-1.5 px-3.5 text-xs text-slate-400 dark:text-slate-500 hover:text-slate-600 transition";
+                        ? "flex flex-col items-center py-1 px-2.5 rounded-xl text-[11px] font-bold text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/40 transition"
+                        : "flex flex-col items-center py-1 px-2.5 text-[11px] text-slate-400 dark:text-slate-500 hover:text-slate-600 transition";
                 }
             });
             renderContent();
@@ -1232,10 +1280,10 @@
         function getCloudSyncBannerInnerContent() {
             if (currentCloudState === 'connected') {
                 return `
-                    <div class="max-w-5xl mx-auto mb-2 sm:mb-3 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/50 rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 flex items-center justify-between text-xs transition">
-                        <div class="flex items-center space-x-2 truncate mr-2">
-                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-                            <span class="font-semibold text-emerald-800 dark:text-emerald-300 truncate text-[11px] sm:text-xs">클라우드 실시간 동기화 작동 중</span>
+                    <div class="max-w-6xl mx-auto mb-1.5 sm:mb-2.5 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/50 rounded-xl px-2.5 py-1 sm:px-3.5 sm:py-1.5 flex items-center justify-between text-xs transition">
+                        <div class="flex items-center space-x-1.5 truncate mr-2">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+                            <span class="font-semibold text-emerald-800 dark:text-emerald-300 truncate text-[10.5px] sm:text-xs">클라우드 실시간 동기화 작동 중</span>
                             <span class="text-[10px] sm:text-[11px] text-emerald-600 dark:text-emerald-400 hidden sm:inline">(스마트폰과 노트북이 자동 일치합니다 ${lastSyncTimeString ? '· ' + lastSyncTimeString : ''})</span>
                         </div>
                         <button onclick="openFirebaseModal()" class="text-[10px] sm:text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:underline shrink-0">
@@ -1245,7 +1293,7 @@
                 `;
             } else if (currentCloudState === 'error') {
                 return `
-                    <div class="max-w-5xl mx-auto mb-2 sm:mb-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-xl px-3 py-2 flex items-center justify-between text-xs transition">
+                    <div class="max-w-6xl mx-auto mb-1.5 sm:mb-2.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-xl px-3 py-1.5 flex items-center justify-between text-xs transition">
                         <div class="flex items-center space-x-2 min-w-0 mr-2">
                             <span class="w-5 h-5 rounded-lg bg-red-500 text-white flex items-center justify-center text-[10px] shrink-0"><i class="fa-solid fa-triangle-exclamation"></i></span>
                             <div class="min-w-0">
@@ -1260,21 +1308,21 @@
             } else {
                 // local 상태: 미연동 경고 배너
                 return `
-                    <div class="max-w-5xl mx-auto mb-2 sm:mb-3 bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/40 dark:to-orange-950/30 border border-amber-200/90 dark:border-amber-800/60 rounded-xl p-2.5 sm:p-3.5 shadow-xs transition">
-                        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3">
-                            <div class="flex items-center space-x-2.5 min-w-0">
-                                <div class="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center text-xs shrink-0 shadow-sm">
+                    <div class="max-w-6xl mx-auto mb-1.5 sm:mb-2.5 bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/40 dark:to-orange-950/30 border border-amber-200/90 dark:border-amber-800/60 rounded-xl p-2 sm:p-3 shadow-xs transition">
+                        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+                            <div class="flex items-center space-x-2 min-w-0">
+                                <div class="w-6 h-6 rounded-lg bg-amber-500 text-white flex items-center justify-center text-[11px] shrink-0 shadow-sm">
                                     <i class="fa-solid fa-mobile-screen-button"></i>
                                 </div>
                                 <div class="min-w-0">
-                                    <h4 class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                                    <h4 class="font-bold text-[11px] sm:text-xs text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
                                         <span>스마트폰 ↔ 노트북 실시간 연동이 꺼져 있습니다</span>
                                         <span class="bg-amber-200 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 text-[9px] px-1 py-0.5 rounded font-bold">기기 단독 저장</span>
                                     </h4>
                                 </div>
                             </div>
-                            <button onclick="openFirebaseModal()" class="w-full sm:w-auto px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl transition shadow-sm flex items-center justify-center gap-1.5 shrink-0">
-                                <i class="fa-solid fa-fire text-xs"></i>
+                            <button onclick="openFirebaseModal()" class="w-full sm:w-auto px-3 py-1 bg-orange-600 hover:bg-orange-700 text-white font-bold text-[11px] rounded-xl transition shadow-sm flex items-center justify-center gap-1 shrink-0">
+                                <i class="fa-solid fa-fire text-[10px]"></i>
                                 <span>실시간 연동 켜기</span>
                             </button>
                         </div>
@@ -1293,13 +1341,15 @@
             let tabHtml = '';
             if (currentTab === 'daily') {
                 tabHtml = getDailyCalendarHTML();
+            } else if (currentTab === 'todos') {
+                tabHtml = getTodosSheetHTML();
             } else if (currentTab === 'revelation') {
                 tabHtml = getRevelationMasterHTML();
             } else if (currentTab === 'evangelism') {
                 tabHtml = getEvangelismMasterHTML();
             }
             container.innerHTML = banner + tabHtml;
-            if (quickModalDateStr) {
+            if (quickModalDateStr && currentTab === 'daily') {
                 renderQuickScheduleModal();
             }
         }
@@ -1316,8 +1366,65 @@
             renderContent();
         }
 
+        function addDaysToDateStr(dateStr, offsetDays) {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const dt = new Date(Date.UTC(y, m - 1, d + offsetDays));
+            return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+        }
+
+        function doesScheduleMatchDate(item, originDate, targetDate) {
+            if (!item || !originDate || !targetDate) return false;
+            if (item.excludedDates && item.excludedDates[targetDate]) return false;
+            if (originDate === targetDate) return true;
+            const repeat = item.repeat || 'none';
+            if (repeat === 'none' || targetDate < originDate) return false;
+
+            const [oy, om, od] = originDate.split('-').map(Number);
+            const [ty, tm, td] = targetDate.split('-').map(Number);
+            if (!oy || !om || !od || !ty || !tm || !td) return false;
+
+            if (repeat === 'weekly') {
+                const originUtc = Date.UTC(oy, om - 1, od);
+                const targetUtc = Date.UTC(ty, tm - 1, td);
+                const diffDays = Math.round((targetUtc - originUtc) / 86400000);
+                return diffDays > 0 && diffDays % 7 === 0;
+            }
+            if (repeat === 'monthly') {
+                const daysInTarget = new Date(Date.UTC(ty, tm, 0)).getUTCDate();
+                const matchDay = od <= daysInTarget ? od : daysInTarget;
+                return td === matchDay;
+            }
+            return false;
+        }
+
+        function getSchedulesForDate(dateStr) {
+            const results = [];
+            if (!appData.schedules || typeof appData.schedules !== 'object') return results;
+            Object.keys(appData.schedules).forEach(originDate => {
+                const list = appData.schedules[originDate];
+                if (!Array.isArray(list)) return;
+                list.forEach(item => {
+                    if (doesScheduleMatchDate(item, originDate, dateStr)) {
+                        const repeat = item.repeat || 'none';
+                        const isDone = repeat !== 'none'
+                            ? !!(item.doneDates && item.doneDates[dateStr])
+                            : !!item.done;
+                        results.push({
+                            ...item,
+                            repeat,
+                            originDate,
+                            occurrenceDate: dateStr,
+                            isRecurringInstance: repeat !== 'none' && originDate !== dateStr,
+                            done: isDone
+                        });
+                    }
+                });
+            });
+            return results;
+        }
+
         function getSortedSchedules(dateStr) {
-            const list = (appData.schedules && Array.isArray(appData.schedules[dateStr])) ? appData.schedules[dateStr] : [];
+            const list = getSchedulesForDate(dateStr);
             return [...list].sort((a, b) => {
                 if (!!a.allDay !== !!b.allDay) return a.allDay ? -1 : 1;
                 const ta = a.startTime || a.time || '99:99';
@@ -1329,32 +1436,59 @@
         }
 
         function getRecentSchedulesSummary(todayStr) {
-            const all = [];
+            const upcoming = [];
+            for (let i = 0; i < 45; i++) {
+                const dk = addDaysToDateStr(todayStr, i);
+                const dayItems = getSortedSchedules(dk).filter(s => !s.done);
+                dayItems.forEach(s => upcoming.push({ ...s, date: dk }));
+                if (upcoming.length >= 6) break;
+            }
+            if (upcoming.length > 0) {
+                return { mode: 'upcoming', items: upcoming.slice(0, 3) };
+            }
+
+            // 45일 이후 단일 미래 일정 확인
+            const farFuture = [];
+            const day45 = addDaysToDateStr(todayStr, 45);
             if (appData.schedules && typeof appData.schedules === 'object') {
                 Object.keys(appData.schedules).forEach(dk => {
-                    const list = appData.schedules[dk];
-                    if (Array.isArray(list)) {
-                        list.forEach(s => {
-                            all.push({ ...s, date: dk });
+                    if (dk >= day45 && Array.isArray(appData.schedules[dk])) {
+                        appData.schedules[dk].forEach(s => {
+                            if (!s.done && !(s.excludedDates && s.excludedDates[dk])) {
+                                farFuture.push({ ...s, date: dk, originDate: dk, occurrenceDate: dk });
+                            }
                         });
                     }
                 });
             }
-            const upcoming = all
-                .filter(s => s.date >= todayStr && !s.done)
-                .sort((a, b) => {
-                    if (a.date !== b.date) return a.date.localeCompare(b.date);
-                    if (!!a.allDay !== !!b.allDay) return a.allDay ? -1 : 1;
-                    return (a.startTime || a.time || '99:99').localeCompare(b.startTime || b.time || '99:99');
-                });
-            if (upcoming.length > 0) {
-                return { mode: 'upcoming', items: upcoming.slice(0, 3) };
+            farFuture.sort((a, b) => {
+                if (a.date !== b.date) return a.date.localeCompare(b.date);
+                if (!!a.allDay !== !!b.allDay) return a.allDay ? -1 : 1;
+                return (a.startTime || a.time || '99:99').localeCompare(b.startTime || b.time || '99:99');
+            });
+            if (farFuture.length > 0) {
+                return { mode: 'upcoming', items: farFuture.slice(0, 3) };
             }
-            const recentPast = all
-                .sort((a, b) => {
+
+            // 최근 지난 일정 (최근 14일 + 등록일)
+            const recentPast = [];
+            for (let i = 0; i < 14; i++) {
+                const dk = addDaysToDateStr(todayStr, -i);
+                getSortedSchedules(dk).forEach(s => recentPast.push({ ...s, date: dk }));
+                if (recentPast.length >= 3) break;
+            }
+            if (recentPast.length === 0 && appData.schedules && typeof appData.schedules === 'object') {
+                Object.keys(appData.schedules).forEach(dk => {
+                    const list = appData.schedules[dk];
+                    if (Array.isArray(list)) {
+                        list.forEach(s => recentPast.push({ ...s, date: dk, originDate: dk, occurrenceDate: dk }));
+                    }
+                });
+                recentPast.sort((a, b) => {
                     if (a.date !== b.date) return b.date.localeCompare(a.date);
                     return (b.startTime || b.time || '00:00').localeCompare(a.startTime || a.time || '00:00');
                 });
+            }
             return { mode: 'recent', items: recentPast.slice(0, 3) };
         }
 
@@ -1408,11 +1542,32 @@
             }).join('');
         }
 
-        function renderScheduleFormHTML({ prefix, isEdit, itemId, startTime, endTime, allDay, title, location, supplies, activeColor, activeMethod }) {
-            const submitCall = isEdit ? `saveEditSchedule('${itemId}', '${prefix}')` : `addSchedule('${prefix}')`;
+        function renderRepeatBadgeHTML(repeat) {
+            const opt = REPEAT_OPTIONS[repeat];
+            if (!opt || !opt.short) return '';
+            return `<span class="px-1.5 py-0.5 rounded border text-[9.5px] font-bold shrink-0 inline-flex items-center gap-0.5 ${opt.badgeCls}"><i class="fa-solid fa-repeat text-[8.5px]"></i>${opt.short}</span>`;
+        }
+
+        function renderRepeatSelectorHTML(activeRepeat, fnName, prefix) {
+            const current = activeRepeat || 'none';
+            return Object.keys(REPEAT_OPTIONS).map(rk => {
+                const opt = REPEAT_OPTIONS[rk];
+                const isActive = current === rk;
+                return `
+                    <button type="button" onclick="${fnName}('${rk}', '${prefix}')" class="px-2 py-0.5 rounded-full border text-[10px] font-bold transition flex items-center gap-1 ${isActive ? 'bg-violet-600 text-white border-violet-700 shadow-xs' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-violet-300'}">
+                        ${rk !== 'none' ? `<i class="fa-solid fa-repeat text-[8.5px]"></i>` : ''}
+                        <span>${opt.label}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderScheduleFormHTML({ prefix, isEdit, itemId, originDate, startTime, endTime, allDay, title, location, supplies, activeColor, activeMethod, activeRepeat }) {
+            const submitCall = isEdit ? `saveEditSchedule('${itemId}', '${prefix}', '${originDate || ''}')` : `addSchedule('${prefix}')`;
             const allDayFn = isEdit ? 'toggleEditScheduleAllDay' : 'toggleScheduleAllDay';
             const methodFn = isEdit ? 'setEditScheduleMethod' : 'setScheduleMethod';
             const colorFn = isEdit ? 'setEditScheduleColor' : 'setScheduleColor';
+            const repeatFn = isEdit ? 'setEditScheduleRepeat' : 'setScheduleRepeat';
             const timeDisabledAttr = allDay ? 'disabled' : '';
             const timeWrapCls = allDay ? 'opacity-40 pointer-events-none' : '';
 
@@ -1423,7 +1578,7 @@
                             <i class="fa-solid ${allDay ? 'fa-check-square' : 'fa-sun'} text-[10px]"></i>
                             <span>하루종일</span>
                         </button>
-                        <div class="flex-1 grid grid-cols-2 gap-1.5 min-w-[180px] ${timeWrapCls}">
+                        <div class="flex-1 grid grid-cols-2 gap-1.5 min-w-[160px] ${timeWrapCls}">
                             <label class="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
                                 <span class="font-bold shrink-0">시작</span>
                                 <input type="time" id="${prefix}-start" value="${escapeHTML(allDay ? '' : (startTime || ''))}" ${timeDisabledAttr} class="w-full px-1.5 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-orange-500" title="시작시간">
@@ -1445,6 +1600,10 @@
                         <input type="text" id="${prefix}-location" value="${escapeHTML(location || '')}" placeholder="장소 (예: 성전, 카페)" onkeydown="if(event.key==='Enter') ${submitCall}" class="flex-1 min-w-0 px-2.5 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-orange-500">
                     </div>
                     <input type="text" id="${prefix}-supplies" value="${escapeHTML(supplies || '')}" placeholder="준비물 (예: 성경책, 노트북, 필기구)" onkeydown="if(event.key==='Enter') ${submitCall}" class="w-full px-2.5 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                    <div class="flex flex-wrap items-center gap-1 pt-0.5">
+                        <span class="text-[10px] font-bold text-slate-400 dark:text-slate-500 mr-0.5 shrink-0">반복</span>
+                        ${renderRepeatSelectorHTML(activeRepeat, repeatFn, prefix)}
+                    </div>
                     <div class="flex flex-wrap gap-1 pt-0.5">
                         ${renderColorChipsHTML(activeColor, colorFn, prefix)}
                     </div>
@@ -1469,11 +1628,14 @@
             return schedules.map(s => {
                 const colorTheme = getScheduleColorTheme(s.color);
                 const timeRange = formatScheduleTime(s);
-                if (editingScheduleId === s.id) {
+                const originDate = s.originDate || selectedDateStr;
+                const occurrenceDate = s.occurrenceDate || selectedDateStr;
+                if (editingScheduleId === s.id && (!editingScheduleOriginDate || editingScheduleOriginDate === originDate)) {
                     return renderScheduleFormHTML({
                         prefix: editPrefix,
                         isEdit: true,
                         itemId: s.id,
+                        originDate,
                         startTime: s.startTime || s.time || '',
                         endTime: s.endTime || '',
                         allDay: editingScheduleAllDay,
@@ -1481,38 +1643,53 @@
                         location: s.location || '',
                         supplies: s.supplies || '',
                         activeColor: editingScheduleColor,
-                        activeMethod: editingScheduleMethod
+                        activeMethod: editingScheduleMethod,
+                        activeRepeat: editingScheduleRepeat
                     });
                 }
+                const isConfirmingRepeatDelete = deletingRepeatTarget && deletingRepeatTarget.id === s.id && deletingRepeatTarget.occurrenceDate === occurrenceDate;
                 return `
-                    <div class="group flex items-start justify-between gap-2 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 border-l-4 ${colorTheme.bar} bg-slate-50/60 dark:bg-slate-900/40 hover:bg-white dark:hover:bg-slate-800 transition">
-                        <div class="flex items-start gap-2 min-w-0 flex-1">
-                            <button type="button" onclick="toggleScheduleDone('${s.id}')" class="w-4 h-4 mt-0.5 rounded-md border flex items-center justify-center shrink-0 transition ${s.done ? 'bg-orange-500 border-orange-500 text-white' : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-transparent hover:border-orange-400'}">
-                                <i class="fa-solid fa-check text-[9px]"></i>
-                            </button>
-                            <div class="min-w-0 flex-1 space-y-1">
-                                <div class="flex items-center gap-1.5 flex-wrap">
-                                    ${timeRange ? `<span class="px-1.5 py-0.5 rounded ${s.allDay ? 'bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300' : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200'} text-[10px] font-bold shrink-0">${escapeHTML(timeRange)}</span>` : ''}
-                                    ${renderMethodBadgeHTML(s.method)}
-                                    <span class="px-1.5 py-0.5 rounded border text-[9.5px] font-bold shrink-0 ${colorTheme.pill}">${colorTheme.name}</span>
-                                </div>
-                                <p class="text-xs sm:text-sm font-semibold break-words ${s.done ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100'}">${escapeHTML(s.title)}</p>
-                                ${(s.location || s.supplies) ? `
-                                    <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px]">
-                                        ${s.location ? `<span class="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1"><i class="fa-solid fa-location-dot text-rose-500 text-[9.5px]"></i>${escapeHTML(s.location)}</span>` : ''}
-                                        ${s.supplies ? `<span class="px-1.5 py-0.5 rounded bg-amber-100/80 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold inline-flex items-center gap-1"><i class="fa-solid fa-bag-shopping text-amber-600 dark:text-amber-400 text-[9.5px]"></i>준비물: ${escapeHTML(s.supplies)}</span>` : ''}
+                    <div class="group p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 border-l-4 ${colorTheme.bar} bg-slate-50/60 dark:bg-slate-900/40 hover:bg-white dark:hover:bg-slate-800 transition space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-start gap-2 min-w-0 flex-1">
+                                <button type="button" onclick="toggleScheduleDone('${s.id}', '${originDate}', '${occurrenceDate}')" class="w-4 h-4 mt-0.5 rounded-md border flex items-center justify-center shrink-0 transition ${s.done ? 'bg-orange-500 border-orange-500 text-white' : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-transparent hover:border-orange-400'}">
+                                    <i class="fa-solid fa-check text-[9px]"></i>
+                                </button>
+                                <div class="min-w-0 flex-1 space-y-1">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        ${timeRange ? `<span class="px-1.5 py-0.5 rounded ${s.allDay ? 'bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300' : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200'} text-[10px] font-bold shrink-0">${escapeHTML(timeRange)}</span>` : ''}
+                                        ${renderRepeatBadgeHTML(s.repeat)}
+                                        ${renderMethodBadgeHTML(s.method)}
+                                        <span class="px-1.5 py-0.5 rounded border text-[9.5px] font-bold shrink-0 ${colorTheme.pill}">${colorTheme.name}</span>
                                     </div>
-                                ` : ''}
+                                    <p class="text-xs sm:text-sm font-semibold break-words ${s.done ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100'}">${escapeHTML(s.title)}</p>
+                                    ${(s.location || s.supplies) ? `
+                                        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px]">
+                                            ${s.location ? `<span class="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1"><i class="fa-solid fa-location-dot text-rose-500 text-[9.5px]"></i>${escapeHTML(s.location)}</span>` : ''}
+                                            ${s.supplies ? `<span class="px-1.5 py-0.5 rounded bg-amber-100/80 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold inline-flex items-center gap-1"><i class="fa-solid fa-bag-shopping text-amber-600 dark:text-amber-400 text-[9.5px]"></i>준비물: ${escapeHTML(s.supplies)}</span>` : ''}
+                                        </div>
+                                    ` : ''}
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button type="button" onclick="startEditSchedule('${s.id}', '${editPrefix}', '${originDate}')" title="수정" class="w-6 h-6 rounded-lg text-slate-400 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-slate-700 flex items-center justify-center text-[11px] transition">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                                <button type="button" onclick="deleteSchedule('${s.id}', '${originDate}', '${occurrenceDate}')" title="삭제" class="w-6 h-6 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-slate-700 flex items-center justify-center text-[11px] transition">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
                             </div>
                         </div>
-                        <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" onclick="startEditSchedule('${s.id}', '${editPrefix}')" title="수정" class="w-6 h-6 rounded-lg text-slate-400 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-slate-700 flex items-center justify-center text-[11px] transition">
-                                <i class="fa-solid fa-pen"></i>
-                            </button>
-                            <button type="button" onclick="deleteSchedule('${s.id}')" title="삭제" class="w-6 h-6 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-slate-700 flex items-center justify-center text-[11px] transition">
-                                <i class="fa-solid fa-trash-can"></i>
-                            </button>
-                        </div>
+                        ${isConfirmingRepeatDelete ? `
+                            <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-red-200/80 dark:border-red-900/50 bg-red-50/70 dark:bg-red-950/30 rounded-lg px-2 py-1.5">
+                                <span class="text-[10.5px] font-bold text-red-700 dark:text-red-300">반복 일정 삭제:</span>
+                                <div class="flex items-center gap-1 flex-wrap">
+                                    <button type="button" onclick="confirmDeleteSingleOccurrence('${s.id}', '${originDate}', '${occurrenceDate}')" class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-red-300 dark:border-red-700 text-red-600 dark:text-red-300 text-[10px] font-bold hover:bg-red-50">이 날만 삭제</button>
+                                    <button type="button" onclick="confirmDeleteAllRecurrences('${s.id}', '${originDate}')" class="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold hover:bg-red-700">전체 반복 삭제</button>
+                                    <button type="button" onclick="cancelDeleteRepeat()" class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-semibold">취소</button>
+                                </div>
+                            </div>
+                        ` : ''}
                     </div>
                 `;
             }).join('');
@@ -1526,17 +1703,9 @@
             if (!appData.schedules) appData.schedules = {};
             if (!Array.isArray(appData.todos)) appData.todos = [];
 
-            // --- 월간 일정 수 & 전체 투두 요약 ---
+            // --- 월간 일정 수(반복 포함) & 미완료 할 일 요약 ---
             let monthScheduleCount = 0;
-            const monthPrefix = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-`;
-            Object.keys(appData.schedules).forEach(dk => {
-                if (dk.startsWith(monthPrefix) && Array.isArray(appData.schedules[dk])) {
-                    monthScheduleCount += appData.schedules[dk].length;
-                }
-            });
-
             const pendingTodosCount = appData.todos.filter(t => !t.done).length;
-            const doneTodosCount = appData.todos.filter(t => t.done).length;
 
             // --- 날짜별 미완료 투두 카운트 맵 ---
             const dateTodoCountMap = {};
@@ -1552,7 +1721,7 @@
 
             let calendarGridHTML = '';
             for (let i = 0; i < firstDayIndex; i++) {
-                calendarGridHTML += `<div class="h-full min-h-[52px] sm:min-h-[68px] lg:min-h-[72px] min-w-0 bg-slate-50/50 dark:bg-slate-900/30 border border-slate-100/70 dark:border-slate-800/60 rounded-lg"></div>`;
+                calendarGridHTML += `<div class="h-full min-h-[42px] sm:min-h-[68px] lg:min-h-[72px] min-w-0 bg-slate-50/50 dark:bg-slate-900/30 border border-slate-100/70 dark:border-slate-800/60 rounded-lg"></div>`;
             }
 
             for (let d = 1; d <= daysInMonth; d++) {
@@ -1560,6 +1729,7 @@
                 const monthStr = String(currentMonth + 1).padStart(2, '0');
                 const dateKey = `${currentYear}-${monthStr}-${dayStr}`;
                 const daySchedules = getSortedSchedules(dateKey);
+                monthScheduleCount += daySchedules.length;
                 const dayPendingTodos = dateTodoCountMap[dateKey] || 0;
                 const isSelected = selectedDateStr === dateKey;
                 const isToday = (todayStr === dateKey);
@@ -1595,22 +1765,23 @@
                 const pillsHTML = visibleSchedules.map(s => {
                     const colorTheme = getScheduleColorTheme(s.color);
                     const startT = s.allDay ? '종일' : (s.startTime || s.time || '');
-                    const tipParts = [formatScheduleTime(s), s.method ? `[${s.method}]` : '', s.title, s.location ? `(${s.location})` : '', s.supplies ? `준비물: ${s.supplies}` : ''].filter(Boolean);
+                    const repeatMark = (s.repeat && s.repeat !== 'none') ? '↻' : '';
+                    const tipParts = [formatScheduleTime(s), s.repeat && s.repeat !== 'none' ? `[${REPEAT_OPTIONS[s.repeat]?.short || '반복'}]` : '', s.method ? `[${s.method}]` : '', s.title, s.location ? `(${s.location})` : '', s.supplies ? `준비물: ${s.supplies}` : ''].filter(Boolean);
                     return `
-                        <button type="button" onclick="event.stopPropagation(); openQuickScheduleModal('${dateKey}', '${s.id}')" title="${escapeHTML(tipParts.join(' '))} — 클릭하여 수정/삭제" class="w-full text-left text-[8.5px] sm:text-[10px] font-semibold leading-[1.15] py-[1.5px] px-1 rounded border break-all sm:break-words ${lineClampCls} hover:brightness-95 active:scale-[0.98] transition ${colorTheme.pill} ${s.done ? 'opacity-50 line-through' : ''}">
-                            ${startT ? `<span class="opacity-75 mr-0.5 ${s.allDay ? 'inline' : 'hidden sm:inline'} font-bold">${escapeHTML(startT)}</span>` : ''}${s.method ? `<span class="opacity-80 mr-0.5 font-bold">[${escapeHTML(s.method)}]</span>` : ''}${escapeHTML(s.title)}
+                        <button type="button" onclick="event.stopPropagation(); openQuickScheduleModal('${dateKey}', '${s.id}')" title="${escapeHTML(tipParts.join(' '))} — 클릭하여 수정/삭제" class="w-full text-left text-[8px] sm:text-[10px] font-semibold leading-[1.15] py-[1px] sm:py-[1.5px] px-0.5 sm:px-1 rounded border break-all sm:break-words ${lineClampCls} hover:brightness-95 active:scale-[0.98] transition ${colorTheme.pill} ${s.done ? 'opacity-50 line-through' : ''}">
+                            ${repeatMark ? `<span class="opacity-85 mr-0.5 font-bold">${repeatMark}</span>` : ''}${startT ? `<span class="opacity-75 mr-0.5 ${s.allDay ? 'inline' : 'hidden sm:inline'} font-bold">${escapeHTML(startT)}</span>` : ''}${s.method ? `<span class="opacity-80 mr-0.5 hidden sm:inline font-bold">[${escapeHTML(s.method)}]</span>` : ''}${escapeHTML(s.title)}
                         </button>
                     `;
                 }).join('');
 
                 calendarGridHTML += `
-                    <div onclick="handleCalendarCellClick('${dateKey}')" class="group h-full min-h-[52px] sm:min-h-[68px] lg:min-h-[72px] min-w-0 border rounded-lg flex flex-col justify-start p-0.5 sm:p-1 cursor-pointer transition select-none overflow-hidden ${cellBgClass} ${selectClass}">
+                    <div onclick="handleCalendarCellClick('${dateKey}')" class="group h-full min-h-[42px] sm:min-h-[68px] lg:min-h-[72px] min-w-0 border rounded-lg flex flex-col justify-start p-0.5 sm:p-1 cursor-pointer transition select-none overflow-hidden ${cellBgClass} ${selectClass}">
                         <div class="flex items-center justify-between leading-none px-0.5 pt-0.5 mb-0.5 shrink-0">
-                            <span class="text-[10px] sm:text-[11px] font-bold ${isToday ? 'px-1 py-[1px] rounded bg-red-600 text-white' : dayColorClass}">${d}</span>
+                            <span class="text-[9.5px] sm:text-[11px] font-bold ${isToday ? 'px-1 py-[1px] rounded bg-red-600 text-white' : dayColorClass}">${d}</span>
                             <div class="flex items-center gap-0.5">
                                 ${dayPendingTodos > 0 ? `<span class="text-[8px] sm:text-[9px] font-bold text-emerald-600 dark:text-emerald-400" title="할 일 ${dayPendingTodos}개">✓${dayPendingTodos}</span>` : ''}
                                 ${extraCount > 0 ? `<button type="button" onclick="event.stopPropagation(); openQuickScheduleModal('${dateKey}')" class="text-[8px] sm:text-[9px] font-bold px-1 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-200 hover:bg-orange-100">+${extraCount}</button>` : ''}
-                                <button type="button" onclick="event.stopPropagation(); openQuickScheduleModal('${dateKey}', null, true)" title="이 날짜에 일정 추가" class="w-3.5 h-3.5 rounded flex items-center justify-center text-[8px] text-slate-400 hover:text-orange-600 hover:bg-orange-100 dark:hover:bg-slate-700 ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition">
+                                <button type="button" onclick="event.stopPropagation(); openQuickScheduleModal('${dateKey}', null, true)" title="이 날짜에 일정 추가" class="hidden sm:flex w-3.5 h-3.5 rounded items-center justify-center text-[8px] text-slate-400 hover:text-orange-600 hover:bg-orange-100 dark:hover:bg-slate-700 ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition">
                                     <i class="fa-solid fa-plus"></i>
                                 </button>
                             </div>
@@ -1623,15 +1794,15 @@
             }
 
             for (let i = 0; i < trailingEmptySlots; i++) {
-                calendarGridHTML += `<div class="h-full min-h-[52px] sm:min-h-[68px] lg:min-h-[72px] min-w-0 bg-slate-50/50 dark:bg-slate-900/30 border border-slate-100/70 dark:border-slate-800/60 rounded-lg"></div>`;
+                calendarGridHTML += `<div class="h-full min-h-[42px] sm:min-h-[68px] lg:min-h-[72px] min-w-0 bg-slate-50/50 dark:bg-slate-900/30 border border-slate-100/70 dark:border-slate-800/60 rounded-lg"></div>`;
             }
 
             // --- 5가지 색상 라벨 범례 ---
             const legendHTML = Object.keys(SCHEDULE_COLORS).map(ck => {
                 const c = SCHEDULE_COLORS[ck];
                 return `
-                    <div class="flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                        <span class="w-2 h-2 rounded-full ${c.dot} shrink-0"></span>
+                    <div class="flex items-center gap-1 text-[9.5px] sm:text-[11px] font-medium text-slate-600 dark:text-slate-300 shrink-0">
+                        <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full ${c.dot} shrink-0"></span>
                         <span>${c.name}</span>
                     </div>
                 `;
@@ -1645,11 +1816,12 @@
                 const dateBadge = getDateBadgeText(item.date, todayStr);
                 const isTodayBadge = item.date === todayStr;
                 return `
-                    <button type="button" onclick="openQuickScheduleModal('${item.date}', '${item.id}')" class="w-full text-left flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 border-l-4 ${colorTheme.bar} bg-slate-50/60 dark:bg-slate-900/40 hover:bg-orange-50/40 dark:hover:bg-slate-700/50 transition">
+                    <button type="button" onclick="openQuickScheduleModal('${item.date}', '${item.id}')" class="w-full text-left flex items-center justify-between gap-2 p-2 sm:p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 border-l-4 ${colorTheme.bar} bg-slate-50/60 dark:bg-slate-900/40 hover:bg-orange-50/40 dark:hover:bg-slate-700/50 transition">
                         <div class="min-w-0 flex-1 space-y-1">
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isTodayBadge ? 'bg-red-600 text-white' : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200'}">${dateBadge}</span>
                                 ${timeRange ? `<span class="text-[10px] font-bold ${item.allDay ? 'text-orange-600 dark:text-orange-400' : 'text-slate-500 dark:text-slate-400'}">${escapeHTML(timeRange)}</span>` : ''}
+                                ${renderRepeatBadgeHTML(item.repeat)}
                                 ${renderMethodBadgeHTML(item.method)}
                                 <span class="text-[10px] font-semibold px-1.5 py-0.2 rounded border ${colorTheme.pill}">${colorTheme.name}</span>
                             </div>
@@ -1661,8 +1833,8 @@
                                 </p>
                             ` : ''}
                             ${item.supplies ? `
-                                <div class="mt-0.5 px-2 py-1 rounded-lg bg-amber-100/95 dark:bg-amber-950/75 border border-amber-300 dark:border-amber-700/80 text-amber-900 dark:text-amber-200 text-[11px] font-extrabold flex items-center gap-1.5 shadow-xs">
-                                    <i class="fa-solid fa-bag-shopping text-amber-600 dark:text-amber-400 text-[10.5px] shrink-0"></i>
+                                <div class="mt-0.5 px-2 py-1 rounded-lg bg-amber-100/95 dark:bg-amber-950/75 border border-amber-300 dark:border-amber-700/80 text-amber-900 dark:text-amber-200 text-[10.5px] sm:text-[11px] font-extrabold flex items-center gap-1.5 shadow-xs">
+                                    <i class="fa-solid fa-bag-shopping text-amber-600 dark:text-amber-400 text-[10px] shrink-0"></i>
                                     <span class="break-words">준비물: ${escapeHTML(item.supplies)}</span>
                                 </div>
                             ` : ''}
@@ -1671,7 +1843,7 @@
                     </button>
                 `;
             }).join('') : `
-                <div class="text-center py-3 text-xs text-slate-400">
+                <div class="text-center py-2.5 text-xs text-slate-400">
                     등록된 일정이 없습니다.
                 </div>
             `;
@@ -1679,7 +1851,6 @@
             // --- 선택된 날짜의 일정 목록 HTML ---
             const selectedSchedules = getSortedSchedules(selectedDateStr);
             const weekDayKor = ['일', '월', '화', '수', '목', '금', '토'][new Date(selectedDateStr + 'T00:00:00').getDay()] || '';
-            const shortSelectedDate = selectedDateStr.slice(5).replace('-', '/');
 
             const scheduleListHTML = quickModalDateStr
                 ? renderScheduleListHTML(selectedSchedules, 'bg-sch-edit', '등록된 일정이 없습니다. 위 [일정 추가]를 눌러 등록해보세요.')
@@ -1695,96 +1866,46 @@
                 location: '',
                 supplies: '',
                 activeColor: selectedScheduleColor,
-                activeMethod: selectedScheduleMethod
+                activeMethod: selectedScheduleMethod,
+                activeRepeat: selectedScheduleRepeat
             }) : '';
 
-            // --- 투두리스트 필터링 및 정렬 ---
-            let filteredTodos = [...appData.todos];
-            if (todoFilter === 'date') {
-                filteredTodos = filteredTodos.filter(t => t.date === selectedDateStr);
-            } else if (todoFilter === 'done') {
-                filteredTodos = filteredTodos.filter(t => t.done);
-            }
-            filteredTodos.sort((a, b) => {
-                if (!!a.done !== !!b.done) return a.done ? 1 : -1;
-                return (b.createdAt || 0) - (a.createdAt || 0);
-            });
-
-            const todoListHTML = filteredTodos.length > 0 ? filteredTodos.map(t => {
-                if (editingTodoId === t.id) {
-                    return `
-                        <div class="p-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50/40 dark:bg-slate-900/70 space-y-1.5">
-                            <input type="text" id="edit-todo-text" value="${escapeHTML(t.text)}" onkeydown="if(event.key==='Enter') saveEditTodo('${t.id}')" class="w-full px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500">
-                            <div class="flex justify-end gap-1.5">
-                                <button type="button" onclick="cancelEditTodo()" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-semibold">취소</button>
-                                <button type="button" onclick="saveEditTodo('${t.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">저장</button>
-                            </div>
-                        </div>
-                    `;
-                }
-                return `
-                    <div class="group flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/40 hover:bg-white dark:hover:bg-slate-800 transition">
-                        <div class="flex items-center gap-2 min-w-0 flex-1">
-                            <button type="button" onclick="toggleTodoDone('${t.id}')" class="w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition ${t.done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-transparent hover:border-emerald-400'}">
-                                <i class="fa-solid fa-check text-[9px]"></i>
-                            </button>
-                            <span onclick="toggleTodoDone('${t.id}')" class="text-xs sm:text-sm font-medium break-words cursor-pointer select-none ${t.done ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100'}">${escapeHTML(t.text)}</span>
-                            ${t.date ? `<button type="button" onclick="jumpToDate('${t.date}')" title="이 날짜로 이동" class="px-1.5 py-0.5 rounded bg-orange-100/80 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 text-[10px] font-bold shrink-0 hover:underline">${t.date.slice(5).replace('-', '/')}</button>` : ''}
-                        </div>
-                        <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" onclick="startEditTodo('${t.id}')" title="수정" class="w-6 h-6 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-700 flex items-center justify-center text-[11px] transition">
-                                <i class="fa-solid fa-pen"></i>
-                            </button>
-                            <button type="button" onclick="deleteTodo('${t.id}')" title="삭제" class="w-6 h-6 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-slate-700 flex items-center justify-center text-[11px] transition">
-                                <i class="fa-solid fa-trash-can"></i>
-                            </button>
-                        </div>
-                    </div>
-                `;
-            }).join('') : `
-                <div class="text-center py-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-700/80 text-xs text-slate-400">
-                    ${todoFilter === 'done' ? '완료된 할 일이 없습니다.' : (todoFilter === 'date' ? `${shortSelectedDate}에 등록된 할 일이 없습니다.` : '등록된 할 일이 없습니다. 할 일을 추가해보세요!')}
-                </div>
-            `;
-
-            const isDateLinkActive = todoFilter === 'date' || todoLinkDate;
-
             return `
-                <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-3.5 pb-4">
+                <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-3.5 pb-2">
                     <!-- 왼쪽: 컴팩트 일정 캘린더 -->
-                    <div class="lg:col-span-7 bg-white dark:bg-slate-800 p-2 sm:p-3 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-1.5 sm:space-y-2 self-start">
+                    <div class="lg:col-span-7 bg-white dark:bg-slate-800 p-2 sm:p-3 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-1 sm:space-y-2 self-start">
                         <!-- 캘린더 상단 헤더 -->
-                        <div class="flex flex-wrap justify-between items-center gap-1.5 border-b border-slate-100 dark:border-slate-700/60 pb-1.5">
-                            <div class="flex items-center space-x-1">
-                                <button type="button" onclick="changeMonth(-1)" class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center hover:bg-slate-200 transition">
+                        <div class="flex justify-between items-center gap-1 border-b border-slate-100 dark:border-slate-700/60 pb-1 sm:pb-1.5">
+                            <div class="flex items-center space-x-1 min-w-0">
+                                <button type="button" onclick="changeMonth(-1)" class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center hover:bg-slate-200 transition shrink-0">
                                     <i class="fa-solid fa-chevron-left text-[10px]"></i>
                                 </button>
-                                <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white px-1">${currentYear}년 ${currentMonth + 1}월</h3>
-                                <button type="button" onclick="changeMonth(1)" class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center hover:bg-slate-200 transition">
+                                <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white px-0.5 sm:px-1 whitespace-nowrap">${currentYear}년 ${currentMonth + 1}월</h3>
+                                <button type="button" onclick="changeMonth(1)" class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center hover:bg-slate-200 transition shrink-0">
                                     <i class="fa-solid fa-chevron-right text-[10px]"></i>
                                 </button>
-                                <button type="button" onclick="goToToday()" class="ml-0.5 px-2 py-0.5 rounded-md bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 text-[10px] font-bold hover:bg-orange-100 transition">
+                                <button type="button" onclick="goToToday()" class="ml-0.5 px-1.5 sm:px-2 py-0.5 rounded-md bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 text-[10px] font-bold hover:bg-orange-100 transition shrink-0">
                                     오늘
                                 </button>
                             </div>
 
-                            <div class="flex items-center gap-1 text-[10px] sm:text-[11px] font-bold">
+                            <div class="flex items-center gap-1 text-[9.5px] sm:text-[11px] font-bold shrink-0">
                                 <span class="px-1.5 py-0.5 rounded-md bg-orange-100/80 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300">
                                     일정 ${monthScheduleCount}건
                                 </span>
-                                <span class="px-1.5 py-0.5 rounded-md bg-emerald-100/80 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">
-                                    할 일 ${pendingTodosCount}개
-                                </span>
+                                <button type="button" onclick="switchTab('todos')" class="px-1.5 py-0.5 rounded-md bg-blue-100/80 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 hover:brightness-95 transition">
+                                    할 일 ${pendingTodosCount}
+                                </button>
                             </div>
                         </div>
 
                         <!-- 5대 색상 라벨 범례 -->
-                        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-0.5">
+                        <div class="flex items-center gap-x-2.5 overflow-x-auto no-scrollbar whitespace-nowrap sm:flex-wrap px-0.5">
                             ${legendHTML}
                         </div>
 
                         <!-- 요일 헤더 (월화수목금토일) -->
-                        <div class="grid grid-cols-7 gap-1 text-center text-[10px] sm:text-[11px] font-bold">
+                        <div class="grid grid-cols-7 gap-0.5 sm:gap-1 text-center text-[9.5px] sm:text-[11px] font-bold">
                             <div class="text-slate-500 dark:text-slate-400">월</div>
                             <div class="text-slate-500 dark:text-slate-400">화</div>
                             <div class="text-slate-500 dark:text-slate-400">수</div>
@@ -1795,15 +1916,15 @@
                         </div>
 
                         <!-- 캘린더 격자 그리드 (행/열 균일 정렬) -->
-                        <div class="grid grid-cols-7 auto-rows-fr gap-1">
+                        <div class="grid grid-cols-7 auto-rows-fr gap-0.5 sm:gap-1">
                             ${calendarGridHTML}
                         </div>
                     </div>
 
-                    <!-- 오른쪽: 가장 최근 일정 + 선택 날짜 일정 + 투두리스트 -->
-                    <div class="lg:col-span-5 space-y-2.5 sm:space-y-3">
+                    <!-- 오른쪽: 가장 가까운 일정 + 선택 날짜 일정 -->
+                    <div class="lg:col-span-5 space-y-2 sm:space-y-3">
                         <!-- 0. 가장 최근 / 다가오는 일정 카드 -->
-                        <div class="bg-white dark:bg-slate-800 p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-1.5">
+                        <div class="bg-white dark:bg-slate-800 p-2 sm:p-3 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-1.5">
                             <div class="flex items-center justify-between">
                                 <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                                     <i class="fa-solid fa-clock text-orange-500"></i>
@@ -1817,7 +1938,7 @@
                         </div>
 
                         <!-- 1. 선택 날짜 일정 카드 -->
-                        <div class="bg-white dark:bg-slate-800 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-2.5">
+                        <div class="bg-white dark:bg-slate-800 p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-2">
                             <div class="flex items-center justify-between gap-2">
                                 <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 min-w-0">
                                     <i class="fa-regular fa-calendar text-orange-500 shrink-0"></i>
@@ -1835,49 +1956,9 @@
                             ${addScheduleFormHTML}
 
                             <!-- 일정 목록 -->
-                            <div class="space-y-1.5 max-h-[240px] overflow-y-auto custom-scrollbar">
+                            <div class="space-y-1.5 max-h-[260px] overflow-y-auto custom-scrollbar">
                                 ${scheduleListHTML}
                             </div>
-                        </div>
-
-                        <!-- 2. 투두리스트 카드 -->
-                        <div class="bg-white dark:bg-slate-800 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-2.5">
-                            <div class="flex items-center justify-between gap-2 flex-wrap">
-                                <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                                    <i class="fa-solid fa-list-check text-emerald-500"></i>
-                                    <span>투두리스트</span>
-                                    <span class="px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">${pendingTodosCount}</span>
-                                </h3>
-                                <div class="flex items-center gap-1 text-[10px] sm:text-[11px] font-bold select-none">
-                                    <button type="button" onclick="setTodoFilter('all')" class="px-2 py-0.5 rounded-lg transition ${todoFilter === 'all' ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'}">전체</button>
-                                    <button type="button" onclick="setTodoFilter('date')" class="px-2 py-0.5 rounded-lg transition ${todoFilter === 'date' ? 'bg-orange-500 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'}">${shortSelectedDate}</button>
-                                    <button type="button" onclick="setTodoFilter('done')" class="px-2 py-0.5 rounded-lg transition ${todoFilter === 'done' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'}">완료</button>
-                                </div>
-                            </div>
-
-                            <!-- 빠른 할 일 추가 바 -->
-                            <div class="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900/50 p-2 rounded-xl border border-slate-200/80 dark:border-slate-700/70">
-                                <input type="text" id="todo-text-input" placeholder="할 일 입력..." onkeydown="if(event.key==='Enter') addTodo()" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500">
-                                <button type="button" onclick="toggleTodoLinkDate()" title="선택 날짜(${shortSelectedDate}) 연결" class="px-2 py-1.5 rounded-lg border text-[10px] font-bold shrink-0 transition ${isDateLinkActive ? 'bg-orange-100 dark:bg-orange-950/60 border-orange-300 text-orange-700 dark:text-orange-300' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400'}">
-                                    <i class="fa-regular fa-calendar mr-0.5"></i>${shortSelectedDate}
-                                </button>
-                                <button type="button" onclick="addTodo()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shrink-0 transition active:scale-95">
-                                    추가
-                                </button>
-                            </div>
-
-                            <!-- 할 일 목록 -->
-                            <div class="space-y-1.5 max-h-[240px] overflow-y-auto custom-scrollbar">
-                                ${todoListHTML}
-                            </div>
-
-                            ${doneTodosCount > 0 ? `
-                                <div class="flex justify-end pt-1 border-t border-slate-100 dark:border-slate-700/60">
-                                    <button type="button" onclick="clearDoneTodos()" class="text-[11px] font-semibold text-slate-400 hover:text-red-500 transition">
-                                        <i class="fa-solid fa-broom mr-1"></i>완료된 할 일 비우기 (${doneTodosCount})
-                                    </button>
-                                </div>
-                            ` : ''}
                         </div>
                     </div>
                 </div>
@@ -1920,15 +2001,19 @@
             selectedDateStr = dateStr;
             quickModalDateStr = dateStr;
             quickModalShowAdd = !!showAdd;
+            deletingRepeatTarget = null;
             if (editId) {
-                const list = appData.schedules?.[dateStr];
-                const item = Array.isArray(list) ? list.find(s => s.id === editId) : null;
+                const list = getSortedSchedules(dateStr);
+                const item = list.find(s => s.id === editId) || null;
                 editingScheduleId = editId;
+                editingScheduleOriginDate = item ? item.originDate : dateStr;
                 editingScheduleColor = item ? (LEGACY_COLOR_MAP[item.color] || (SCHEDULE_COLORS[item.color] ? item.color : 'church')) : 'church';
                 editingScheduleMethod = item ? (item.method || '') : '';
                 editingScheduleAllDay = item ? !!item.allDay : false;
+                editingScheduleRepeat = item ? (item.repeat || 'none') : 'none';
             } else {
                 editingScheduleId = null;
+                editingScheduleOriginDate = null;
             }
             renderContent();
             renderQuickScheduleModal();
@@ -1951,6 +2036,8 @@
             quickModalDateStr = null;
             quickModalShowAdd = false;
             editingScheduleId = null;
+            editingScheduleOriginDate = null;
+            deletingRepeatTarget = null;
             const modalEl = document.getElementById('quick-schedule-modal');
             if (modalEl) modalEl.classList.add('hidden');
             renderContent();
@@ -1995,7 +2082,8 @@
                 location: '',
                 supplies: '',
                 activeColor: selectedScheduleColor,
-                activeMethod: selectedScheduleMethod
+                activeMethod: selectedScheduleMethod,
+                activeRepeat: selectedScheduleRepeat
             }) : '';
 
             const listHTML = renderScheduleListHTML(schedules, 'modal-edit', '이 날짜에 등록된 일정이 없습니다. 상단 [일정 추가]를 눌러 등록하세요.');
@@ -2016,6 +2104,12 @@
             }
             selectedDateStr = dateStr;
             editingScheduleId = null;
+            editingScheduleOriginDate = null;
+            deletingRepeatTarget = null;
+            if (currentTab !== 'daily') {
+                switchTab('daily');
+                return;
+            }
             renderContent();
         }
 
@@ -2025,6 +2119,8 @@
             currentMonth = now.getMonth();
             selectedDateStr = getLocalDateStr(now);
             editingScheduleId = null;
+            editingScheduleOriginDate = null;
+            deletingRepeatTarget = null;
             renderContent();
         }
 
@@ -2072,6 +2168,12 @@
             });
         }
 
+        function setScheduleRepeat(repeatKey, prefix = 'sch-add') {
+            updateScheduleDraftOption(prefix, () => {
+                selectedScheduleRepeat = REPEAT_OPTIONS[repeatKey] ? repeatKey : 'none';
+            });
+        }
+
         function setEditScheduleColor(colorKey, prefix = 'sch-edit') {
             updateScheduleDraftOption(prefix, () => { editingScheduleColor = colorKey; });
         }
@@ -2085,6 +2187,12 @@
         function toggleEditScheduleAllDay(prefix = 'sch-edit') {
             updateScheduleDraftOption(prefix, () => {
                 editingScheduleAllDay = !editingScheduleAllDay;
+            });
+        }
+
+        function setEditScheduleRepeat(repeatKey, prefix = 'sch-edit') {
+            updateScheduleDraftOption(prefix, () => {
+                editingScheduleRepeat = REPEAT_OPTIONS[repeatKey] ? repeatKey : 'none';
             });
         }
 
@@ -2111,12 +2219,13 @@
             }
             const location = locationInput ? locationInput.value.trim() : '';
             const supplies = suppliesInput ? suppliesInput.value.trim() : '';
+            const repeat = selectedScheduleRepeat || 'none';
             const targetDate = (prefix.startsWith('modal-') && quickModalDateStr) ? quickModalDateStr : selectedDateStr;
             if (!appData.schedules) appData.schedules = {};
             if (!Array.isArray(appData.schedules[targetDate])) {
                 appData.schedules[targetDate] = [];
             }
-            appData.schedules[targetDate].push({
+            const newItem = {
                 id: 'sch_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
                 title,
                 allDay: isAllDay,
@@ -2126,37 +2235,55 @@
                 method: selectedScheduleMethod || '',
                 supplies,
                 color: selectedScheduleColor || 'church',
+                repeat,
                 done: false
-            });
+            };
+            if (repeat !== 'none') {
+                newItem.doneDates = {};
+                newItem.excludedDates = {};
+            }
+            appData.schedules[targetDate].push(newItem);
             selectedScheduleMethod = '';
             selectedScheduleAllDay = false;
+            selectedScheduleRepeat = 'none';
             if (prefix === 'modal-add') quickModalShowAdd = false;
             saveData();
             renderContent();
             if (quickModalDateStr) renderQuickScheduleModal();
-            showToast('일정이 추가되었습니다.');
+            showToast(repeat !== 'none' ? `${REPEAT_OPTIONS[repeat].label} 일정이 추가되었습니다.` : '일정이 추가되었습니다.');
         }
 
-        function toggleScheduleDone(id) {
-            const targetDate = quickModalDateStr || selectedDateStr;
-            const list = appData.schedules?.[targetDate];
+        function toggleScheduleDone(id, originDate, occurrenceDate) {
+            const origin = originDate || quickModalDateStr || selectedDateStr;
+            const occ = occurrenceDate || quickModalDateStr || selectedDateStr;
+            const list = appData.schedules?.[origin];
             if (!Array.isArray(list)) return;
             const item = list.find(s => s.id === id);
             if (!item) return;
-            item.done = !item.done;
+            if ((item.repeat || 'none') !== 'none') {
+                if (!item.doneDates || typeof item.doneDates !== 'object') item.doneDates = {};
+                if (item.doneDates[occ]) delete item.doneDates[occ];
+                else item.doneDates[occ] = true;
+            } else {
+                item.done = !item.done;
+            }
             saveData();
             renderContent();
             if (quickModalDateStr) renderQuickScheduleModal();
         }
 
-        function startEditSchedule(id, editPrefix = 'sch-edit') {
-            const targetDate = quickModalDateStr || selectedDateStr;
-            const list = appData.schedules?.[targetDate];
-            const item = Array.isArray(list) ? list.find(s => s.id === id) : null;
+        function startEditSchedule(id, editPrefix = 'sch-edit', originDate = null) {
+            const occ = quickModalDateStr || selectedDateStr;
+            const origin = originDate || occ;
+            const list = appData.schedules?.[origin];
+            const item = Array.isArray(list) ? list.find(s => s.id === id) : getSortedSchedules(occ).find(s => s.id === id);
             editingScheduleId = id;
+            editingScheduleOriginDate = item?.originDate || origin;
             editingScheduleColor = item ? (LEGACY_COLOR_MAP[item.color] || (SCHEDULE_COLORS[item.color] ? item.color : 'church')) : 'church';
             editingScheduleMethod = item ? (item.method || '') : '';
             editingScheduleAllDay = item ? !!item.allDay : false;
+            editingScheduleRepeat = item ? (item.repeat || 'none') : 'none';
+            deletingRepeatTarget = null;
             if (quickModalDateStr) {
                 renderQuickScheduleModal();
             } else {
@@ -2170,6 +2297,7 @@
 
         function cancelEditSchedule() {
             editingScheduleId = null;
+            editingScheduleOriginDate = null;
             if (quickModalDateStr) {
                 renderQuickScheduleModal();
             } else {
@@ -2177,7 +2305,7 @@
             }
         }
 
-        function saveEditSchedule(id, prefix = 'sch-edit') {
+        function saveEditSchedule(id, prefix = 'sch-edit', originDate = '') {
             const titleEl = document.getElementById(`${prefix}-title`);
             const startEl = document.getElementById(`${prefix}-start`);
             const endEl = document.getElementById(`${prefix}-end`);
@@ -2196,11 +2324,13 @@
                 if (endEl) endEl.focus();
                 return;
             }
-            const targetDate = quickModalDateStr || selectedDateStr;
-            const list = appData.schedules?.[targetDate];
+            const targetOrigin = originDate || editingScheduleOriginDate || quickModalDateStr || selectedDateStr;
+            const list = appData.schedules?.[targetOrigin];
             if (!Array.isArray(list)) return;
             const item = list.find(s => s.id === id);
             if (item) {
+                const prevRepeat = item.repeat || 'none';
+                const nextRepeat = editingScheduleRepeat || 'none';
                 item.title = newTitle;
                 item.allDay = isAllDay;
                 item.startTime = startTime;
@@ -2210,43 +2340,243 @@
                 item.supplies = suppliesEl ? suppliesEl.value.trim() : '';
                 delete item.time;
                 item.color = editingScheduleColor || 'church';
+                item.repeat = nextRepeat;
+                if (nextRepeat !== 'none') {
+                    if (!item.doneDates || typeof item.doneDates !== 'object') item.doneDates = {};
+                    if (prevRepeat === 'none' && item.done) {
+                        item.doneDates[targetOrigin] = true;
+                    }
+                    if (!item.excludedDates || typeof item.excludedDates !== 'object') item.excludedDates = {};
+                    item.done = false;
+                } else if (prevRepeat !== 'none') {
+                    item.done = !!(item.doneDates && item.doneDates[targetOrigin]);
+                }
                 saveData();
                 showToast('일정이 수정되었습니다.');
             }
             editingScheduleId = null;
+            editingScheduleOriginDate = null;
             renderContent();
             if (quickModalDateStr) renderQuickScheduleModal();
         }
 
-        function deleteSchedule(id) {
-            const targetDate = quickModalDateStr || selectedDateStr;
-            const list = appData.schedules?.[targetDate];
+        function deleteSchedule(id, originDate, occurrenceDate) {
+            const origin = originDate || quickModalDateStr || selectedDateStr;
+            const occ = occurrenceDate || quickModalDateStr || selectedDateStr;
+            const list = appData.schedules?.[origin];
             if (!Array.isArray(list)) return;
-            appData.schedules[targetDate] = list.filter(s => s.id !== id);
-            if (appData.schedules[targetDate].length === 0) {
-                delete appData.schedules[targetDate];
+            const item = list.find(s => s.id === id);
+            if (!item) return;
+            if ((item.repeat || 'none') !== 'none') {
+                deletingRepeatTarget = { id, originDate: origin, occurrenceDate: occ };
+                renderContent();
+                if (quickModalDateStr) renderQuickScheduleModal();
+                return;
             }
-            if (editingScheduleId === id) editingScheduleId = null;
+            confirmDeleteAllRecurrences(id, origin);
+        }
+
+        function confirmDeleteSingleOccurrence(id, originDate, occurrenceDate) {
+            const list = appData.schedules?.[originDate];
+            if (!Array.isArray(list)) return;
+            const item = list.find(s => s.id === id);
+            if (item) {
+                if (!item.excludedDates || typeof item.excludedDates !== 'object') item.excludedDates = {};
+                item.excludedDates[occurrenceDate] = true;
+            }
+            deletingRepeatTarget = null;
+            if (editingScheduleId === id) {
+                editingScheduleId = null;
+                editingScheduleOriginDate = null;
+            }
+            saveData();
+            renderContent();
+            if (quickModalDateStr) renderQuickScheduleModal();
+            showToast('선택한 날짜의 일정만 삭제되었습니다.');
+        }
+
+        function confirmDeleteAllRecurrences(id, originDate) {
+            const list = appData.schedules?.[originDate];
+            if (!Array.isArray(list)) return;
+            appData.schedules[originDate] = list.filter(s => s.id !== id);
+            if (appData.schedules[originDate].length === 0) {
+                delete appData.schedules[originDate];
+            }
+            deletingRepeatTarget = null;
+            if (editingScheduleId === id) {
+                editingScheduleId = null;
+                editingScheduleOriginDate = null;
+            }
             saveData();
             renderContent();
             if (quickModalDateStr) renderQuickScheduleModal();
             showToast('일정이 삭제되었습니다.');
         }
 
-        function setTodoFilter(filter) {
-            todoFilter = filter;
+        function cancelDeleteRepeat() {
+            deletingRepeatTarget = null;
+            renderContent();
+            if (quickModalDateStr) renderQuickScheduleModal();
+        }
+
+        function getReminderListInfo(listId) {
+            return REMINDER_LISTS.find(l => l.id === listId) || REMINDER_LISTS[0];
+        }
+
+        function getLocalTimeStr(dateObj = new Date()) {
+            const hh = String(dateObj.getHours()).padStart(2, '0');
+            const mm = String(dateObj.getMinutes()).padStart(2, '0');
+            return `${hh}:${mm}`;
+        }
+
+        function isReminderOverdue(t, todayStr, nowTimeStr) {
+            if (!t || t.done || !t.date) return false;
+            if (t.date < todayStr) return true;
+            if (t.date === todayStr && t.time && t.time < nowTimeStr) return true;
+            return false;
+        }
+
+        function getNewReminderDraft() {
+            return {
+                text: document.getElementById('todo-text-input')?.value || '',
+                memo: document.getElementById('todo-memo-input')?.value || '',
+                date: document.getElementById('todo-date-input')?.value ?? newReminderDate,
+                time: document.getElementById('todo-time-input')?.value ?? newReminderTime
+            };
+        }
+
+        function restoreNewReminderDraft(draft) {
+            if (!draft) return;
+            const textEl = document.getElementById('todo-text-input');
+            const memoEl = document.getElementById('todo-memo-input');
+            const dateEl = document.getElementById('todo-date-input');
+            const timeEl = document.getElementById('todo-time-input');
+            if (textEl) textEl.value = draft.text || '';
+            if (memoEl) memoEl.value = draft.memo || '';
+            if (dateEl) dateEl.value = draft.date || '';
+            if (timeEl) timeEl.value = draft.time || '';
+        }
+
+        function updateNewReminderOption(updater) {
+            const draft = getNewReminderDraft();
+            newReminderDate = draft.date || '';
+            newReminderTime = draft.time || '';
+            updater();
+            renderContent();
+            restoreNewReminderDraft({
+                ...draft,
+                date: newReminderDate,
+                time: newReminderTime
+            });
+        }
+
+        function setReminderSmartView(view) {
+            reminderSmartView = view;
             editingTodoId = null;
             renderContent();
         }
 
-        function toggleTodoLinkDate() {
-            if (todoFilter === 'date') {
-                todoFilter = 'all';
-                todoLinkDate = false;
-            } else {
-                todoLinkDate = !todoLinkDate;
+        function setReminderListFilter(listId) {
+            reminderListFilter = listId;
+            if (listId !== 'all') {
+                newReminderListId = listId;
             }
+            editingTodoId = null;
             renderContent();
+        }
+
+        function toggleReminderAddExpanded() {
+            updateNewReminderOption(() => {
+                isReminderAddExpanded = !isReminderAddExpanded;
+            });
+        }
+
+        function setNewReminderQuickDate(mode) {
+            const today = getLocalDateStr();
+            updateNewReminderOption(() => {
+                if (mode === 'today') newReminderDate = today;
+                else if (mode === 'tomorrow') newReminderDate = addDaysToDateStr(today, 1);
+                else {
+                    newReminderDate = '';
+                    newReminderTime = '';
+                }
+            });
+        }
+
+        function setNewReminderPriority(priority) {
+            updateNewReminderOption(() => {
+                newReminderPriority = priority;
+            });
+        }
+
+        function toggleNewReminderFlagged() {
+            updateNewReminderOption(() => {
+                newReminderFlagged = !newReminderFlagged;
+            });
+        }
+
+        function setNewReminderList(listId) {
+            updateNewReminderOption(() => {
+                newReminderListId = listId;
+            });
+        }
+
+        function getEditReminderDraft() {
+            return {
+                text: document.getElementById('edit-todo-text')?.value || '',
+                memo: document.getElementById('edit-todo-memo')?.value || '',
+                date: document.getElementById('edit-todo-date')?.value || '',
+                time: document.getElementById('edit-todo-time')?.value || ''
+            };
+        }
+
+        function restoreEditReminderDraft(draft) {
+            if (!draft) return;
+            const textEl = document.getElementById('edit-todo-text');
+            const memoEl = document.getElementById('edit-todo-memo');
+            const dateEl = document.getElementById('edit-todo-date');
+            const timeEl = document.getElementById('edit-todo-time');
+            if (textEl) textEl.value = draft.text || '';
+            if (memoEl) memoEl.value = draft.memo || '';
+            if (dateEl) dateEl.value = draft.date || '';
+            if (timeEl) timeEl.value = draft.time || '';
+        }
+
+        function updateEditReminderOption(updater) {
+            const draft = getEditReminderDraft();
+            updater(draft);
+            renderContent();
+            restoreEditReminderDraft(draft);
+        }
+
+        function setEditReminderQuickDate(mode) {
+            const today = getLocalDateStr();
+            updateEditReminderOption((draft) => {
+                if (mode === 'today') draft.date = today;
+                else if (mode === 'tomorrow') draft.date = addDaysToDateStr(today, 1);
+                else {
+                    draft.date = '';
+                    draft.time = '';
+                }
+            });
+        }
+
+        function setEditReminderPriority(priority) {
+            updateEditReminderOption(() => {
+                editingTodoPriority = priority;
+            });
+        }
+
+        function toggleEditReminderFlagged() {
+            updateEditReminderOption(() => {
+                editingTodoFlagged = !editingTodoFlagged;
+            });
+        }
+
+        function setEditReminderList(listId) {
+            updateEditReminderOption(() => {
+                editingTodoListId = listId;
+            });
         }
 
         function addTodo() {
@@ -2254,23 +2584,39 @@
             if (!input) return;
             const text = input.value.trim();
             if (!text) {
-                showToast('할 일을 입력해주세요.');
+                showToast('미리 알림 내용을 입력해주세요.');
                 input.focus();
                 return;
             }
+            const memo = (document.getElementById('todo-memo-input')?.value || '').trim();
+            const dateVal = document.getElementById('todo-date-input')?.value ?? newReminderDate;
+            const timeVal = document.getElementById('todo-time-input')?.value ?? newReminderTime;
+            const defaultDate = !dateVal && reminderSmartView === 'today' ? getLocalDateStr() : (dateVal || '');
+            const defaultFlag = newReminderFlagged || (reminderSmartView === 'flagged');
+            const targetListId = newReminderListId || (reminderListFilter !== 'all' ? reminderListFilter : 'default');
+
             if (!Array.isArray(appData.todos)) appData.todos = [];
-            const attachDate = (todoFilter === 'date' || todoLinkDate) ? selectedDateStr : '';
             appData.todos.unshift({
                 id: 'todo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
                 text,
+                memo,
                 done: false,
-                date: attachDate,
+                date: defaultDate,
+                time: defaultDate ? (timeVal || '') : '',
+                priority: newReminderPriority || 'none',
+                flagged: !!defaultFlag,
+                listId: targetListId,
                 createdAt: Date.now()
             });
-            if (todoFilter === 'done') todoFilter = 'all';
+
+            newReminderDate = '';
+            newReminderTime = '';
+            newReminderPriority = 'none';
+            newReminderFlagged = false;
+            if (reminderSmartView === 'done') reminderSmartView = 'all';
             saveData();
             renderContent();
-            showToast('할 일이 추가되었습니다.');
+            showToast('미리 알림이 추가되었습니다.');
         }
 
         function toggleTodoDone(id) {
@@ -2278,12 +2624,26 @@
             const item = appData.todos.find(t => t.id === id);
             if (!item) return;
             item.done = !item.done;
+            item.completedAt = item.done ? Date.now() : null;
+            saveData();
+            renderContent();
+        }
+
+        function toggleTodoFlag(id) {
+            if (!Array.isArray(appData.todos)) return;
+            const item = appData.todos.find(t => t.id === id);
+            if (!item) return;
+            item.flagged = !item.flagged;
             saveData();
             renderContent();
         }
 
         function startEditTodo(id) {
+            const item = appData.todos?.find(t => t.id === id);
             editingTodoId = id;
+            editingTodoPriority = item?.priority || 'none';
+            editingTodoFlagged = !!item?.flagged;
+            editingTodoListId = item?.listId || 'default';
             renderContent();
             setTimeout(() => {
                 const el = document.getElementById('edit-todo-text');
@@ -2297,17 +2657,29 @@
         }
 
         function saveEditTodo(id) {
-            const el = document.getElementById('edit-todo-text');
-            const newText = el ? el.value.trim() : '';
+            const textEl = document.getElementById('edit-todo-text');
+            const memoEl = document.getElementById('edit-todo-memo');
+            const dateEl = document.getElementById('edit-todo-date');
+            const timeEl = document.getElementById('edit-todo-time');
+            const newText = textEl ? textEl.value.trim() : '';
             if (!newText) {
-                showToast('할 일을 입력해주세요.');
+                showToast('미리 알림 내용을 입력해주세요.');
+                if (textEl) textEl.focus();
                 return;
             }
             const item = appData.todos?.find(t => t.id === id);
             if (item) {
+                const dateVal = dateEl ? dateEl.value.trim() : '';
+                const timeVal = timeEl ? timeEl.value.trim() : '';
                 item.text = newText;
+                item.memo = memoEl ? memoEl.value.trim() : '';
+                item.date = dateVal;
+                item.time = dateVal ? timeVal : '';
+                item.priority = editingTodoPriority || 'none';
+                item.flagged = !!editingTodoFlagged;
+                item.listId = editingTodoListId || 'default';
                 saveData();
-                showToast('할 일이 수정되었습니다.');
+                showToast('미리 알림이 수정되었습니다.');
             }
             editingTodoId = null;
             renderContent();
@@ -2319,7 +2691,7 @@
             if (editingTodoId === id) editingTodoId = null;
             saveData();
             renderContent();
-            showToast('할 일이 삭제되었습니다.');
+            showToast('미리 알림이 삭제되었습니다.');
         }
 
         function clearDoneTodos() {
@@ -2327,7 +2699,291 @@
             appData.todos = appData.todos.filter(t => !t.done);
             saveData();
             renderContent();
-            showToast('완료된 할 일을 정리했습니다.');
+            showToast('완료된 미리 알림을 비웠습니다.');
+        }
+
+        function getTodosSheetHTML() {
+            if (!Array.isArray(appData.todos)) appData.todos = [];
+            const todayStr = getLocalDateStr();
+            const nowTimeStr = getLocalTimeStr();
+            const allTodos = appData.todos;
+
+            const todayCount = allTodos.filter(t => !t.done && t.date && t.date <= todayStr).length;
+            const scheduledCount = allTodos.filter(t => !t.done && !!t.date).length;
+            const allPendingCount = allTodos.filter(t => !t.done).length;
+            const flaggedCount = allTodos.filter(t => !t.done && !!t.flagged).length;
+            const doneCount = allTodos.filter(t => !!t.done).length;
+
+            const smartCards = [
+                { id: 'today', label: '오늘', count: todayCount, icon: 'fa-calendar-day', iconBg: 'bg-blue-500', activeBg: 'bg-blue-600 border-blue-600 text-white shadow-md', textCls: 'text-blue-600 dark:text-blue-400' },
+                { id: 'scheduled', label: '예정', count: scheduledCount, icon: 'fa-calendar-days', iconBg: 'bg-rose-500', activeBg: 'bg-rose-500 border-rose-500 text-white shadow-md', textCls: 'text-rose-600 dark:text-rose-400' },
+                { id: 'all', label: '전체', count: allPendingCount, icon: 'fa-inbox', iconBg: 'bg-slate-700 dark:bg-slate-500', activeBg: 'bg-slate-800 dark:bg-slate-200 border-slate-800 dark:border-slate-200 text-white dark:text-slate-900 shadow-md', textCls: 'text-slate-700 dark:text-slate-200' },
+                { id: 'flagged', label: '깃발', count: flaggedCount, icon: 'fa-flag', iconBg: 'bg-orange-500', activeBg: 'bg-orange-500 border-orange-500 text-white shadow-md', textCls: 'text-orange-600 dark:text-orange-400' },
+                { id: 'done', label: '완료됨', count: doneCount, icon: 'fa-check', iconBg: 'bg-emerald-500', activeBg: 'bg-emerald-600 border-emerald-600 text-white shadow-md', textCls: 'text-emerald-600 dark:text-emerald-400' }
+            ];
+
+            const smartCardsHTML = smartCards.map(c => {
+                const isActive = reminderSmartView === c.id;
+                return `
+                    <button type="button" onclick="setReminderSmartView('${c.id}')" class="text-left p-2.5 sm:p-3 rounded-2xl border transition active:scale-[0.98] ${isActive ? c.activeBg : 'bg-white dark:bg-slate-800 border-slate-200/80 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-600 shadow-xs'}">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs sm:text-sm ${isActive ? 'bg-white/25 text-white dark:bg-slate-900/20' : `${c.iconBg} text-white`}">
+                                <i class="fa-solid ${c.icon}"></i>
+                            </span>
+                            <span class="text-lg sm:text-xl font-extrabold tabular-nums ${isActive ? '' : 'text-slate-900 dark:text-white'}">${c.count}</span>
+                        </div>
+                        <p class="mt-1.5 text-xs sm:text-[13px] font-bold ${isActive ? '' : 'text-slate-600 dark:text-slate-300'}">${c.label}</p>
+                    </button>
+                `;
+            }).join('');
+
+            const listChipsHTML = `
+                <button type="button" onclick="setReminderListFilter('all')" class="px-3 py-1.5 rounded-full border text-xs font-bold transition shrink-0 flex items-center gap-1.5 ${reminderListFilter === 'all' ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">
+                    <span>전체 목록</span>
+                    <span class="text-[10px] opacity-75">${allPendingCount}</span>
+                </button>
+                ${REMINDER_LISTS.map(l => {
+                    const count = allTodos.filter(t => !t.done && (t.listId || 'default') === l.id).length;
+                    const isActive = reminderListFilter === l.id;
+                    return `
+                        <button type="button" onclick="setReminderListFilter('${l.id}')" class="px-3 py-1.5 rounded-full border text-xs font-bold transition shrink-0 flex items-center gap-1.5 ${isActive ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300'}">
+                            <span class="w-2 h-2 rounded-full ${l.dot}"></span>
+                            <span>${l.name}</span>
+                            ${count > 0 ? `<span class="text-[10px] opacity-75">${count}</span>` : ''}
+                        </button>
+                    `;
+                }).join('')}
+            `;
+
+            // 필터링 + 정렬
+            let filtered = allTodos.filter(t => {
+                if (reminderSmartView === 'today') {
+                    if (t.done || !t.date || t.date > todayStr) return false;
+                } else if (reminderSmartView === 'scheduled') {
+                    if (t.done || !t.date) return false;
+                } else if (reminderSmartView === 'flagged') {
+                    if (t.done || !t.flagged) return false;
+                } else if (reminderSmartView === 'done') {
+                    if (!t.done) return false;
+                } else {
+                    if (t.done) return false;
+                }
+                if (reminderListFilter !== 'all') {
+                    return (t.listId || 'default') === reminderListFilter;
+                }
+                return true;
+            });
+
+            filtered.sort((a, b) => {
+                if (reminderSmartView === 'today' || reminderSmartView === 'scheduled') {
+                    const da = a.date || '9999-99-99';
+                    const db = b.date || '9999-99-99';
+                    if (da !== db) return da.localeCompare(db);
+                    const ta = a.time || '99:99';
+                    const tb = b.time || '99:99';
+                    if (ta !== tb) return ta.localeCompare(tb);
+                } else if (reminderSmartView === 'done') {
+                    return (b.completedAt || b.createdAt || 0) - (a.completedAt || a.createdAt || 0);
+                }
+                return (b.createdAt || 0) - (a.createdAt || 0);
+            });
+
+            const activeTitleObj = smartCards.find(c => c.id === reminderSmartView) || smartCards[2];
+            const activeListObj = reminderListFilter !== 'all' ? getReminderListInfo(reminderListFilter) : null;
+            const listHeaderTitle = activeListObj ? `${activeTitleObj.label} · ${activeListObj.name}` : activeTitleObj.label;
+            const listHeaderColor = activeListObj ? activeListObj.text : activeTitleObj.textCls;
+
+            const addPriorityHTML = Object.keys(REMINDER_PRIORITIES).map(pk => {
+                const p = REMINDER_PRIORITIES[pk];
+                const isActive = newReminderPriority === pk;
+                return `
+                    <button type="button" onclick="setNewReminderPriority('${pk}')" class="px-2 py-0.5 rounded-lg border text-[10.5px] font-bold transition ${isActive ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">${p.mark || p.label}</button>
+                `;
+            }).join('');
+
+            const addListSelectorHTML = REMINDER_LISTS.map(l => {
+                const isActive = (newReminderListId || 'default') === l.id;
+                return `
+                    <button type="button" onclick="setNewReminderList('${l.id}')" class="px-2 py-0.5 rounded-full border text-[10.5px] font-bold transition flex items-center gap-1 ${isActive ? 'bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-800 dark:border-slate-100' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">
+                        <span class="w-1.5 h-1.5 rounded-full ${l.dot}"></span>
+                        <span>${l.name}</span>
+                    </button>
+                `;
+            }).join('');
+
+            const addDetailsHTML = isReminderAddExpanded ? `
+                <div class="pt-2 border-t border-slate-200/80 dark:border-slate-700/70 space-y-2">
+                    <input type="text" id="todo-memo-input" placeholder="메모 추가 (선택 사항)" onkeydown="if(event.key==='Enter') addTodo()" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="setNewReminderQuickDate('none')" class="px-2 py-1 rounded-lg border text-[10.5px] font-bold ${!newReminderDate ? 'bg-slate-800 text-white border-slate-800 dark:bg-slate-200 dark:text-slate-900' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">날짜 없음</button>
+                        <button type="button" onclick="setNewReminderQuickDate('today')" class="px-2 py-1 rounded-lg border text-[10.5px] font-bold ${newReminderDate === todayStr ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">오늘</button>
+                        <button type="button" onclick="setNewReminderQuickDate('tomorrow')" class="px-2 py-1 rounded-lg border text-[10.5px] font-bold ${newReminderDate === addDaysToDateStr(todayStr, 1) ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">내일</button>
+                        <input type="date" id="todo-date-input" value="${escapeHTML(newReminderDate)}" class="px-2 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                        <input type="time" id="todo-time-input" value="${escapeHTML(newReminderTime)}" class="px-2 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1">
+                            <span class="text-[10.5px] font-bold text-slate-400 mr-0.5">우선순위</span>
+                            ${addPriorityHTML}
+                        </div>
+                        <button type="button" onclick="toggleNewReminderFlagged()" class="px-2.5 py-0.5 rounded-lg border text-[10.5px] font-bold transition flex items-center gap-1 ${newReminderFlagged ? 'bg-orange-500 text-white border-orange-600' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-300'}">
+                            <i class="fa-solid fa-flag text-[10px]"></i>
+                            <span>깃발</span>
+                        </button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1">
+                        <span class="text-[10.5px] font-bold text-slate-400 mr-0.5">목록</span>
+                        ${addListSelectorHTML}
+                    </div>
+                </div>
+            ` : '';
+
+            const itemsHTML = filtered.length > 0 ? filtered.map(t => {
+                const listInfo = getReminderListInfo(t.listId);
+                const priorityObj = REMINDER_PRIORITIES[t.priority || 'none'] || REMINDER_PRIORITIES.none;
+                const overdue = isReminderOverdue(t, todayStr, nowTimeStr);
+
+                if (editingTodoId === t.id) {
+                    return `
+                        <div class="p-3 rounded-2xl border-2 border-blue-400 dark:border-blue-600 bg-blue-50/40 dark:bg-slate-900/70 space-y-2">
+                            <input type="text" id="edit-todo-text" value="${escapeHTML(t.text)}" placeholder="제목" onkeydown="if(event.key==='Enter') saveEditTodo('${t.id}')" class="w-full px-2.5 py-1.5 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <input type="text" id="edit-todo-memo" value="${escapeHTML(t.memo || '')}" placeholder="메모 (선택)" onkeydown="if(event.key==='Enter') saveEditTodo('${t.id}')" class="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="setEditReminderQuickDate('today')" class="px-2 py-1 rounded-lg border text-[10.5px] font-bold bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">오늘</button>
+                                <button type="button" onclick="setEditReminderQuickDate('tomorrow')" class="px-2 py-1 rounded-lg border text-[10.5px] font-bold bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">내일</button>
+                                <button type="button" onclick="setEditReminderQuickDate('none')" class="px-2 py-1 rounded-lg border text-[10.5px] font-bold bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500">날짜 삭제</button>
+                                <input type="date" id="edit-todo-date" value="${escapeHTML(t.date || '')}" class="px-2 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                                <input type="time" id="edit-todo-time" value="${escapeHTML(t.time || '')}" class="px-2 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-1">
+                                    ${Object.keys(REMINDER_PRIORITIES).map(pk => {
+                                        const p = REMINDER_PRIORITIES[pk];
+                                        const isActive = editingTodoPriority === pk;
+                                        return `<button type="button" onclick="setEditReminderPriority('${pk}')" class="px-2 py-0.5 rounded-lg border text-[10.5px] font-bold ${isActive ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">${p.mark || p.label}</button>`;
+                                    }).join('')}
+                                </div>
+                                <button type="button" onclick="toggleEditReminderFlagged()" class="px-2.5 py-0.5 rounded-lg border text-[10.5px] font-bold flex items-center gap-1 ${editingTodoFlagged ? 'bg-orange-500 text-white border-orange-600' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-300'}">
+                                    <i class="fa-solid fa-flag text-[10px]"></i><span>깃발</span>
+                                </button>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-1">
+                                ${REMINDER_LISTS.map(l => {
+                                    const isActive = editingTodoListId === l.id;
+                                    return `<button type="button" onclick="setEditReminderList('${l.id}')" class="px-2 py-0.5 rounded-full border text-[10.5px] font-bold flex items-center gap-1 ${isActive ? 'bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-800 dark:border-slate-100' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}"><span class="w-1.5 h-1.5 rounded-full ${l.dot}"></span><span>${l.name}</span></button>`;
+                                }).join('')}
+                            </div>
+                            <div class="flex justify-end gap-1.5 pt-1">
+                                <button type="button" onclick="cancelEditTodo()" class="px-3 py-1 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold">취소</button>
+                                <button type="button" onclick="saveEditTodo('${t.id}')" class="px-3.5 py-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">저장</button>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                const dateText = t.date ? getDateBadgeText(t.date, todayStr) : '';
+                const dateBadgeCls = overdue
+                    ? 'text-red-600 dark:text-red-400 font-bold'
+                    : (t.date === todayStr ? 'text-blue-600 dark:text-blue-400 font-bold' : 'text-slate-500 dark:text-slate-400 font-semibold');
+
+                return `
+                    <div class="group flex items-start justify-between gap-2.5 px-3 py-2.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-800/90 hover:bg-slate-50/80 dark:hover:bg-slate-800 transition">
+                        <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                            <button type="button" onclick="toggleTodoDone('${t.id}')" aria-label="완료 표시" class="w-5 h-5 mt-0.5 rounded-full border-2 flex items-center justify-center shrink-0 transition ${t.done ? `${listInfo.fill} text-white` : `${listInfo.ring} bg-transparent text-transparent hover:opacity-80`}">
+                                <i class="fa-solid fa-check text-[10px]"></i>
+                            </button>
+                            <div class="min-w-0 flex-1 space-y-0.5">
+                                <div class="flex items-start gap-1 flex-wrap">
+                                    ${priorityObj.mark ? `<span class="text-xs sm:text-sm ${priorityObj.cls} shrink-0">${priorityObj.mark}</span>` : ''}
+                                    <span onclick="startEditTodo('${t.id}')" class="text-xs sm:text-[14px] font-semibold break-words cursor-pointer ${t.done ? 'line-through text-slate-400' : 'text-slate-900 dark:text-slate-100'}">${escapeHTML(t.text)}</span>
+                                </div>
+                                ${t.memo ? `<p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 break-words">${escapeHTML(t.memo)}</p>` : ''}
+                                ${(t.date || listInfo.id !== 'default') ? `
+                                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 text-[11px]">
+                                        ${t.date ? `
+                                            <button type="button" onclick="jumpToDate('${t.date}')" title="캘린더에서 날짜 보기" class="inline-flex items-center gap-1 hover:underline ${dateBadgeCls}">
+                                                <i class="fa-regular ${overdue ? 'fa-clock' : 'fa-calendar'} text-[10px]"></i>
+                                                <span>${escapeHTML(dateText)}${t.time ? ` ${escapeHTML(t.time)}` : ''}</span>
+                                            </button>
+                                        ` : ''}
+                                        <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold inline-flex items-center gap-1 ${listInfo.badge}">
+                                            <span class="w-1.5 h-1.5 rounded-full ${listInfo.dot}"></span>
+                                            <span>${listInfo.name}</span>
+                                        </span>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="toggleTodoFlag('${t.id}')" title="${t.flagged ? '깃발 해제' : '깃발 표시'}" class="w-7 h-7 rounded-xl flex items-center justify-center text-xs transition ${t.flagged ? 'text-orange-500 bg-orange-50 dark:bg-orange-950/50' : 'text-slate-300 dark:text-slate-600 hover:text-orange-400 hover:bg-slate-100 dark:hover:bg-slate-700'}">
+                                <i class="fa-solid fa-flag"></i>
+                            </button>
+                            <button type="button" onclick="startEditTodo('${t.id}')" title="수정" class="w-7 h-7 rounded-xl text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-700 flex items-center justify-center text-xs transition">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button type="button" onclick="deleteTodo('${t.id}')" title="삭제" class="w-7 h-7 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-slate-700 flex items-center justify-center text-xs transition">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('') : `
+                <div class="text-center py-8 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700/80 text-xs sm:text-sm text-slate-400">
+                    ${reminderSmartView === 'done' ? '완료된 미리 알림이 없습니다.' : '미리 알림이 없습니다. 아래 입력창에서 바로 추가해보세요.'}
+                </div>
+            `;
+
+            return `
+                <div class="max-w-4xl mx-auto space-y-3 sm:space-y-4 pb-6">
+                    <!-- 스마트 목록 카드 (Apple Reminders 스타일) -->
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-2.5">
+                        ${smartCardsHTML}
+                    </div>
+
+                    <!-- 나의 목록 필터 -->
+                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                        ${listChipsHTML}
+                    </div>
+
+                    <!-- 선택 목록 카드 -->
+                    <div class="bg-slate-50/70 dark:bg-slate-900/50 p-3 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <h2 class="text-lg sm:text-xl font-extrabold tracking-tight ${listHeaderColor}">${listHeaderTitle}</h2>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-bold text-slate-400 tabular-nums">${filtered.length}개</span>
+                                ${doneCount > 0 ? `
+                                    <button type="button" onclick="clearDoneTodos()" class="px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-500 hover:text-red-600 transition">
+                                        완료 비우기 (${doneCount})
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </div>
+
+                        <!-- 빠른 미리 알림 추가 바 -->
+                        <div class="bg-white dark:bg-slate-800 p-2.5 rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-xs space-y-2">
+                            <div class="flex items-center gap-2">
+                                <span class="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-plus text-[10px]"></i>
+                                </span>
+                                <input type="text" id="todo-text-input" placeholder="새로운 미리 알림..." onkeydown="if(event.key==='Enter') addTodo()" class="flex-1 min-w-0 py-1 text-xs sm:text-sm bg-transparent text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none">
+                                <button type="button" onclick="toggleReminderAddExpanded()" title="날짜 · 시간 · 메모 · 우선순위" class="px-2 py-1 rounded-xl border text-[11px] font-bold transition shrink-0 flex items-center gap-1 ${isReminderAddExpanded ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-300 text-blue-600 dark:text-blue-300' : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-300'}">
+                                    <i class="fa-solid fa-sliders text-[10px]"></i>
+                                    <span class="hidden sm:inline">옵션</span>
+                                </button>
+                                <button type="button" onclick="addTodo()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shrink-0 transition active:scale-95">
+                                    추가
+                                </button>
+                            </div>
+                            ${addDetailsHTML}
+                        </div>
+
+                        <!-- 미리 알림 리스트 -->
+                        <div class="space-y-2">
+                            ${itemsHTML}
+                        </div>
+                    </div>
+                </div>
+            `;
         }
 
         function getRevelationMasterHTML() {
