@@ -518,7 +518,6 @@
             church: { name: '총회&지파&교회', dot: 'bg-orange-500', pill: 'bg-orange-100 dark:bg-orange-950/70 text-orange-800 dark:text-orange-200 border-orange-200 dark:border-orange-800/50', bar: 'border-l-orange-500', chipActive: 'bg-orange-500 text-white border-orange-600' },
             youth: { name: '청년회 및 임원단', dot: 'bg-sky-500', pill: 'bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-200 border-sky-200 dark:border-sky-800/50', bar: 'border-l-sky-500', chipActive: 'bg-sky-500 text-white border-sky-600' },
             mission: { name: '사명과 관련', dot: 'bg-purple-500', pill: 'bg-purple-100 dark:bg-purple-950/70 text-purple-800 dark:text-purple-200 border-purple-200 dark:border-purple-800/50', bar: 'border-l-purple-500', chipActive: 'bg-purple-500 text-white border-purple-600' },
-            work: { name: '직장', dot: 'bg-emerald-500', pill: 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/50', bar: 'border-l-emerald-500', chipActive: 'bg-emerald-500 text-white border-emerald-600' },
             personal: { name: '개인', dot: 'bg-rose-500', pill: 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800/50', bar: 'border-l-rose-500', chipActive: 'bg-rose-500 text-white border-rose-600' }
         };
 
@@ -526,7 +525,8 @@
             orange: 'church',
             blue: 'youth',
             purple: 'mission',
-            emerald: 'work'
+            emerald: 'personal',
+            work: 'personal'
         };
 
         function getScheduleColorTheme(colorKey) {
@@ -1562,7 +1562,29 @@
             }).join('');
         }
 
-        function renderScheduleFormHTML({ prefix, isEdit, itemId, originDate, startTime, endTime, allDay, title, location, supplies, activeColor, activeMethod, activeRepeat }) {
+        const TIME_OPTIONS_30M = (() => {
+            const list = [];
+            for (let h = 0; h < 24; h++) {
+                const hh = String(h).padStart(2, '0');
+                list.push(`${hh}:00`, `${hh}:30`);
+            }
+            return list;
+        })();
+
+        function renderTimeSelectOptionsHTML(selectedTime) {
+            const val = (selectedTime || '').trim();
+            const hasCustom = val && !TIME_OPTIONS_30M.includes(val);
+            const options = ['<option value="">--:--</option>'];
+            if (hasCustom) {
+                options.push(`<option value="${escapeHTML(val)}" selected>${escapeHTML(val)}</option>`);
+            }
+            TIME_OPTIONS_30M.forEach(t => {
+                options.push(`<option value="${t}" ${val === t ? 'selected' : ''}>${t}</option>`);
+            });
+            return options.join('');
+        }
+
+        function renderScheduleFormHTML({ prefix, isEdit, itemId, originDate, dateValue, startTime, endTime, allDay, title, location, supplies, activeColor, activeMethod, activeRepeat }) {
             const submitCall = isEdit ? `saveEditSchedule('${itemId}', '${prefix}', '${originDate || ''}')` : `addSchedule('${prefix}')`;
             const allDayFn = isEdit ? 'toggleEditScheduleAllDay' : 'toggleScheduleAllDay';
             const methodFn = isEdit ? 'setEditScheduleMethod' : 'setScheduleMethod';
@@ -1570,24 +1592,33 @@
             const repeatFn = isEdit ? 'setEditScheduleRepeat' : 'setScheduleRepeat';
             const timeDisabledAttr = allDay ? 'disabled' : '';
             const timeWrapCls = allDay ? 'opacity-40 pointer-events-none' : '';
+            const effectiveDate = dateValue || originDate || selectedDateStr;
 
             return `
                 <div class="${isEdit ? 'p-2.5 rounded-xl border border-orange-300 dark:border-orange-700 bg-orange-50/40 dark:bg-slate-900/70' : 'bg-slate-50 dark:bg-slate-900/50 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70'} space-y-2">
                     <div class="flex items-center gap-1.5 flex-wrap">
+                        <label class="flex-1 min-w-[140px] flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+                            <span class="font-bold shrink-0">날짜</span>
+                            <input type="date" id="${prefix}-date" value="${escapeHTML(effectiveDate)}" class="w-full px-1.5 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-orange-500" title="일정 날짜">
+                        </label>
                         <button type="button" onclick="${allDayFn}('${prefix}')" class="px-2 py-1 rounded-lg border text-[10.5px] font-bold transition flex items-center gap-1 shrink-0 ${allDay ? 'bg-orange-500 text-white border-orange-600 shadow-xs' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-orange-300'}">
                             <i class="fa-solid ${allDay ? 'fa-check-square' : 'fa-sun'} text-[10px]"></i>
                             <span>하루종일</span>
                         </button>
-                        <div class="flex-1 grid grid-cols-2 gap-1.5 min-w-[160px] ${timeWrapCls}">
-                            <label class="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
-                                <span class="font-bold shrink-0">시작</span>
-                                <input type="time" id="${prefix}-start" value="${escapeHTML(allDay ? '' : (startTime || ''))}" ${timeDisabledAttr} class="w-full px-1.5 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-orange-500" title="시작시간">
-                            </label>
-                            <label class="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
-                                <span class="font-bold shrink-0">종료</span>
-                                <input type="time" id="${prefix}-end" value="${escapeHTML(allDay ? '' : (endTime || ''))}" ${timeDisabledAttr} class="w-full px-1.5 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-orange-500" title="종료시간">
-                            </label>
-                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5 ${timeWrapCls}">
+                        <label class="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+                            <span class="font-bold shrink-0">시작</span>
+                            <select id="${prefix}-start" ${timeDisabledAttr} class="w-full px-1.5 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-orange-500 tabular-nums" title="시작시간 (24시간제 · 30분 단위)">
+                                ${renderTimeSelectOptionsHTML(allDay ? '' : startTime)}
+                            </select>
+                        </label>
+                        <label class="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+                            <span class="font-bold shrink-0">종료</span>
+                            <select id="${prefix}-end" ${timeDisabledAttr} class="w-full px-1.5 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-orange-500 tabular-nums" title="종료시간 (24시간제 · 30분 단위)">
+                                ${renderTimeSelectOptionsHTML(allDay ? '' : endTime)}
+                            </select>
+                        </label>
                     </div>
                     <div class="flex items-center gap-1.5">
                         <input type="text" id="${prefix}-title" value="${escapeHTML(title || '')}" placeholder="${isEdit ? '일정 내용...' : '새 일정 입력...'}" onkeydown="if(event.key==='Enter') ${submitCall}" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-orange-500">
@@ -1636,6 +1667,7 @@
                         isEdit: true,
                         itemId: s.id,
                         originDate,
+                        dateValue: originDate,
                         startTime: s.startTime || s.time || '',
                         endTime: s.endTime || '',
                         allDay: editingScheduleAllDay,
@@ -1859,6 +1891,7 @@
             const addScheduleFormHTML = isAddScheduleOpen ? renderScheduleFormHTML({
                 prefix: 'sch-add',
                 isEdit: false,
+                dateValue: selectedDateStr,
                 startTime: '',
                 endTime: '',
                 allDay: selectedScheduleAllDay,
@@ -2075,6 +2108,7 @@
             const addFormHTML = quickModalShowAdd ? renderScheduleFormHTML({
                 prefix: 'modal-add',
                 isEdit: false,
+                dateValue: dateStr,
                 startTime: '',
                 endTime: '',
                 allDay: selectedScheduleAllDay,
@@ -2126,6 +2160,7 @@
 
         function getScheduleDraft(prefix) {
             return {
+                date: document.getElementById(`${prefix}-date`)?.value || '',
                 title: document.getElementById(`${prefix}-title`)?.value || '',
                 start: document.getElementById(`${prefix}-start`)?.value || '',
                 end: document.getElementById(`${prefix}-end`)?.value || '',
@@ -2135,9 +2170,9 @@
         }
 
         function restoreScheduleDraft(prefix, draft) {
-            ['title', 'start', 'end', 'location', 'supplies'].forEach(k => {
+            ['date', 'title', 'start', 'end', 'location', 'supplies'].forEach(k => {
                 const el = document.getElementById(`${prefix}-${k}`);
-                if (el) el.value = draft[k] || '';
+                if (el && draft[k] !== undefined) el.value = draft[k] || '';
             });
         }
 
@@ -2196,7 +2231,17 @@
             });
         }
 
+        function syncCalendarFocusDate(dateStr) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return;
+            const parts = dateStr.split('-');
+            currentYear = parseInt(parts[0], 10);
+            currentMonth = parseInt(parts[1], 10) - 1;
+            selectedDateStr = dateStr;
+            if (quickModalDateStr) quickModalDateStr = dateStr;
+        }
+
         function addSchedule(prefix = 'sch-add') {
+            const dateInput = document.getElementById(`${prefix}-date`);
             const titleInput = document.getElementById(`${prefix}-title`);
             const startInput = document.getElementById(`${prefix}-start`);
             const endInput = document.getElementById(`${prefix}-end`);
@@ -2220,7 +2265,9 @@
             const location = locationInput ? locationInput.value.trim() : '';
             const supplies = suppliesInput ? suppliesInput.value.trim() : '';
             const repeat = selectedScheduleRepeat || 'none';
-            const targetDate = (prefix.startsWith('modal-') && quickModalDateStr) ? quickModalDateStr : selectedDateStr;
+            const fallbackDate = (prefix.startsWith('modal-') && quickModalDateStr) ? quickModalDateStr : selectedDateStr;
+            const rawDate = dateInput ? dateInput.value.trim() : '';
+            const targetDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : fallbackDate;
             if (!appData.schedules) appData.schedules = {};
             if (!Array.isArray(appData.schedules[targetDate])) {
                 appData.schedules[targetDate] = [];
@@ -2243,6 +2290,7 @@
                 newItem.excludedDates = {};
             }
             appData.schedules[targetDate].push(newItem);
+            syncCalendarFocusDate(targetDate);
             selectedScheduleMethod = '';
             selectedScheduleAllDay = false;
             selectedScheduleRepeat = 'none';
@@ -2306,6 +2354,7 @@
         }
 
         function saveEditSchedule(id, prefix = 'sch-edit', originDate = '') {
+            const dateEl = document.getElementById(`${prefix}-date`);
             const titleEl = document.getElementById(`${prefix}-title`);
             const startEl = document.getElementById(`${prefix}-start`);
             const endEl = document.getElementById(`${prefix}-end`);
@@ -2327,7 +2376,10 @@
             const targetOrigin = originDate || editingScheduleOriginDate || quickModalDateStr || selectedDateStr;
             const list = appData.schedules?.[targetOrigin];
             if (!Array.isArray(list)) return;
-            const item = list.find(s => s.id === id);
+            const idx = list.findIndex(s => s.id === id);
+            const item = idx >= 0 ? list[idx] : null;
+            const rawNewDate = dateEl ? dateEl.value.trim() : '';
+            const newOrigin = /^\d{4}-\d{2}-\d{2}$/.test(rawNewDate) ? rawNewDate : targetOrigin;
             if (item) {
                 const prevRepeat = item.repeat || 'none';
                 const nextRepeat = editingScheduleRepeat || 'none';
@@ -2351,8 +2403,19 @@
                 } else if (prevRepeat !== 'none') {
                     item.done = !!(item.doneDates && item.doneDates[targetOrigin]);
                 }
+                if (newOrigin !== targetOrigin) {
+                    list.splice(idx, 1);
+                    if (list.length === 0) {
+                        delete appData.schedules[targetOrigin];
+                    }
+                    if (!Array.isArray(appData.schedules[newOrigin])) {
+                        appData.schedules[newOrigin] = [];
+                    }
+                    appData.schedules[newOrigin].push(item);
+                    syncCalendarFocusDate(newOrigin);
+                }
                 saveData();
-                showToast('일정이 수정되었습니다.');
+                showToast(newOrigin !== targetOrigin ? '일정 날짜와 내용이 수정되었습니다.' : '일정이 수정되었습니다.');
             }
             editingScheduleId = null;
             editingScheduleOriginDate = null;
