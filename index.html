@@ -4965,21 +4965,22 @@
       const active = getActiveCourseParts();
       const yearSel = document.getElementById('courseYearSelect');
       const monthSel = document.getElementById('courseMonthSelect');
+      const lockCls = ['bg-orange-50/70', 'dark:bg-orange-950/50', 'text-orange-900', 'dark:text-orange-200', 'border-orange-300', 'dark:border-orange-800/60', 'cursor-not-allowed'];
       if (yearSel && isCourseFocusMode) {
         yearSel.value = active.year;
         yearSel.disabled = true;
-        yearSel.classList.add('bg-indigo-50/70 dark:bg-indigo-950/50', 'text-indigo-900 dark:text-indigo-200', 'border-indigo-300 dark:border-indigo-800/60', 'cursor-not-allowed');
+        yearSel.classList.add(...lockCls);
       } else if (yearSel) {
         yearSel.disabled = false;
-        yearSel.classList.remove('bg-indigo-50/70 dark:bg-indigo-950/50', 'text-indigo-900 dark:text-indigo-200', 'border-indigo-300 dark:border-indigo-800/60', 'cursor-not-allowed');
+        yearSel.classList.remove(...lockCls);
       }
       if (monthSel && isCourseFocusMode) {
         monthSel.value = String(active.monthNum);
         monthSel.disabled = true;
-        monthSel.classList.add('bg-indigo-50/70 dark:bg-indigo-950/50', 'text-indigo-900 dark:text-indigo-200', 'border-indigo-300 dark:border-indigo-800/60', 'cursor-not-allowed');
+        monthSel.classList.add(...lockCls);
       } else if (monthSel) {
         monthSel.disabled = false;
-        monthSel.classList.remove('bg-indigo-50/70 dark:bg-indigo-950/50', 'text-indigo-900 dark:text-indigo-200', 'border-indigo-300 dark:border-indigo-800/60', 'cursor-not-allowed');
+        monthSel.classList.remove(...lockCls);
       }
     }
 
